@@ -2,6 +2,12 @@
 
 > Update this file before ending every meaningful AI work unit. It is the short, current-state entry point for the next AI; keep durable product decisions in `README.md` and detailed evidence in `docs/`.
 
+## fish-house default theme preview — 2026-12-02
+
+- Upstream: `jiuchai/fish-house@a3245661ea5bc659fb8656f4ddd21002eed6c26e`, `assets/default_theme.zip`. The manifest supplies seven MP4s. Extracted verbatim into ignored `work/fish-house-preview/` with `python -X utf8 scripts/import_fish_house_preview.py work/fish-house-preview/upstream/assets/default_theme.zip`. The importer checks types, bounds and MP4 signature and writes to fixed destinations. No direct asset license was identified in theme metadata.
+- Open generated `work/fish-house-preview/index.html` in Edge/Chrome. Tracked template `previews/fish-house.html` provides full-screen viewing and phone/computer action sequences with rest looping. No changes to the main app or deployment. Next: browser playback review before integrating the visual direction into Mori.
+- Fetch succeeded; main matched origin before work. Import reported seven files and `git check-ignore` confirmed generated output is ignored. Browser playback was not run. Milestone: `Add local fish-house video preview`.
+
 ## Mori transition playback — 2026-11-20
 
 - `src/cyber_habitat/habitat.html` now uses two inline video elements and a 180 ms crossfade. The active clip remains visible while the incoming clip loads and starts presenting frames, so action switches no longer deliberately show the larger fallback illustration. Stale play callbacks are ignored. Greeting returns to the resident's current idle/sleepy state.

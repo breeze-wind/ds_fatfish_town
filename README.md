@@ -10,6 +10,8 @@ The local browser prototype now puts Mori and the conversation first. It uses an
 
 **社区大肥鱼动画预览（本机、非商业）**：在项目目录运行 `python -X utf8 scripts/fetch_whale_preview.py`，启动服务后打开首页。待机呼吸、点击打招呼、等待回复和低精力会用不同的动作。切换时保留上一段画面，等新视频有帧可播再淡入。设置 → 桌宠外观可切回 Mori 插画。素材未下载或无法播放时会自动显示插画。动画来自 [dsh-pet](https://github.com/PC2005-cloud/dsh-pet)，署名和非商业授权见 [Third Party Notices](THIRD_PARTY_NOTICES.md)。浏览器只向本机服务读取这些视频；素材不进 Git 或 Python 安装包。
 
+**fish-house 原版素材预览**：从 [fish-house](https://github.com/jiuchai/fish-house) 的提交 `a3245661ea5bc659fb8656f4ddd21002eed6c26e` 取得 `assets/default_theme.zip`，运行 `python -X utf8 scripts/import_fish_house_preview.py <压缩包路径>`，然后用浏览器打开 `work/fish-house-preview/index.html`。页面可独立播放两条动作链，不需要 AstrBot、Mori 服务或模型。视频只供本地预览，未确认单独素材授权，不随仓库分发。
+
 Mori's dialogue prompt and model parameters are tracked in [the dialogue design notes](docs/mori-dialogue-design.md). One small real-model iteration tested repeated questions with disposable local data: the final sampled sequence avoided unrecorded physical activity and repeated follow-up questions, while the style still needs user review and wider comparison. The browser offers user-controlled saved memories: you can add, review, correct, and delete up to 20 short notes per resident; saved notes are sent with future chats to the connected model. Automatic memory extraction remains future work.
 
 **两人小屋**：独立的双人文字房间，启动 `Start-Duo.cmd` 获取两个座位的邀请。异地使用走私人 HTTPS 入口，原有的 Mori 服务保持本机使用。详见 [两人小屋说明](docs/two-person-room.md)。
