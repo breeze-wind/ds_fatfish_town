@@ -22,6 +22,8 @@ import javax.net.ssl.HttpsURLConnection;
 final class MobileChat {
     private final MainActivity host;
     private final Attachments attachments;
+    private final VoiceChat voice;
+    private boolean foreground = true;
     private final SharedPreferences settings;
     private final LinearLayout thread;
     private final TextView status;
@@ -54,12 +56,17 @@ final class MobileChat {
         root.addView(compose);
         send = button("发送");
         root.addView(send);
+        voice = new VoiceChat(host, root, compose, () -> request(true));
         connect.setOnClickListener(view -> request(false));
         send.setOnClickListener(view -> request(true));
         if (base.length() > 0 && token.length() > 0) request(false);
     }
 
     private void request(boolean write) {
+        if (write && voice.isListening()) {
+            status.setText("请先说完，再发送。");
+            return;
+        }
         final URI origin;
         final String secret = token.getText().toString().trim();
         final String draft = compose.getText().toString();
@@ -77,6 +84,7 @@ final class MobileChat {
             status.setText("请输入 1 到 1000 字。");
             return;
         }
+        boolean readReply = write && voice.takeVoiceTurn();
         setBusy(true);
         status.setText(write ? "大肥鱼正在回复…" : "正在连接…");
         network.execute(() -> {
@@ -87,7 +95,16 @@ final class MobileChat {
                     settings.edit().putString("origin", origin.toString()).putString("token", secret).apply();
                     if (write && compose.getText().toString().equals(draft)) compose.setText("");
                     render(origin, messages);
-                    status.setText("已连接 · 附件可以在回复里直接打开");
+                    JSONObject engine = result.optJSONObject("engine");
+                    String provider = engine == null ? "" : engine.optString("provider");
+                    String label = provider.equals("dsh-sdk-local") ? "DSH · 本机推理"
+                        : provider.equals("dsh-sdk") ? "DSH · 云端代理"
+                        : engine != null && engine.optBoolean("local") ? "本机模型" : "已连接";
+                    status.setText(label + " · 附件可以在回复里直接打开");
+                    if (readReply && foreground && messages.length() > 0) {
+                        JSONObject last = messages.optJSONObject(messages.length() - 1);
+                        if (last != null && "assistant".equals(last.optString("role"))) voice.speak(last.optString("content"));
+                    }
                 });
             } catch (Exception e) {
                 ui(() -> status.setText(e instanceof IOException && e.getMessage() != null
@@ -163,8 +180,11 @@ final class MobileChat {
         send.setEnabled(!busy);
         base.setEnabled(!busy);
         token.setEnabled(!busy);
+        voice.setBusy(busy);
     }
-    void close() { closed = true; network.shutdownNow(); }
+    void microphonePermission(boolean granted) { voice.permissionResult(granted); }
+    void foreground(boolean visible) { foreground = visible; if (!visible) voice.pause(); }
+    void close() { closed = true; voice.close(); network.shutdownNow(); }
     private void ui(Runnable work) { host.runOnUiThread(() -> { if (!closed) work.run(); }); }
     private TextView text(String value) { TextView label = new TextView(host); label.setText(value); return label; }
     private EditText field(String hint, int inputType) {

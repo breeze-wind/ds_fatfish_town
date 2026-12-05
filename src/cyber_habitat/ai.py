@@ -47,26 +47,29 @@ class OpenAICompatibleModel:
         configured_path = config_path or os.environ.get("HABITAT_AI_CONFIG_PATH")
         self.config_path = Path(configured_path) if configured_path else Path.cwd() / ".env"
         provider = os.environ.get("HABITAT_AI_PROVIDER", "openai").strip().lower()
-        if provider not in {"openai", "dsh-ofm", "dsh-sdk"}:
-            raise ValueError("HABITAT_AI_PROVIDER must be openai, dsh-ofm or dsh-sdk")
+        if provider not in {"openai", "dsh-ofm", "dsh-sdk", "dsh-sdk-local"}:
+            raise ValueError("HABITAT_AI_PROVIDER must be openai, dsh-ofm, dsh-sdk or dsh-sdk-local")
         self.provider = provider
         ofm = provider in {"dsh-ofm", "dsh-sdk"}
-        default_url = "http://127.0.0.1:18899/v1" if ofm else "https://api.deepseek.com"
+        sdk_local = provider == "dsh-sdk-local"
+        default_url = ("http://127.0.0.1:5107/v1" if sdk_local else
+                       "http://127.0.0.1:18899/v1" if ofm else "https://api.deepseek.com")
         self.base_url = (base_url or os.environ.get("HABITAT_AI_BASE_URL", default_url)).rstrip("/")
-        self.model = model or os.environ.get("HABITAT_AI_MODEL", "" if ofm else "deepseek-flash")
+        self.model = model or os.environ.get("HABITAT_AI_MODEL", "" if (ofm or sdk_local) else "deepseek-flash")
         self.offline_only = os.environ.get("HABITAT_OFFLINE") == "1"
         self.key_source = "none"
         if api_key is not None:
             self.api_key = api_key
             self.key_source = "memory" if api_key else "none"
         else:
-            variable = "HABITAT_DSH_OFM_KEY" if ofm else "HABITAT_AI_API_KEY"
+            variable = ("HABITAT_LOCAL_MODEL_KEY" if sdk_local else
+                        "HABITAT_DSH_OFM_KEY" if ofm else "HABITAT_AI_API_KEY")
             self.api_key = os.environ.get(variable, "")
             self.key_source = "environment" if self.api_key else "none"
-            if not ofm and not self.api_key and self.base_url == "https://api.deepseek.com":
+            if not (ofm or sdk_local) and not self.api_key and self.base_url == "https://api.deepseek.com":
                 self.api_key = os.environ.get("DEEPSEEK_API_KEY", "")
                 self.key_source = "environment" if self.api_key else "none"
-            if not ofm and not self.api_key and self.base_url == "https://api.deepseek.com":
+            if not (ofm or sdk_local) and not self.api_key and self.base_url == "https://api.deepseek.com":
                 self.api_key = self._read_saved_key()
                 self.key_source = "local_config" if self.api_key else "none"
         if self.base_url:
@@ -82,8 +85,10 @@ class OpenAICompatibleModel:
                 raise ValueError("AI URL must use HTTPS or local loopback HTTP")
             if not parsed.hostname:
                 raise ValueError("AI URL needs a host")
-            if ofm and (not local or parsed.path != "/v1"):
-                raise ValueError("DSH Our Free Model must use a loopback /v1 gateway")
+            if (ofm or sdk_local) and (not local or parsed.path != "/v1"):
+                raise ValueError("DSH model routes require a loopback /v1 endpoint")
+            if sdk_local and parsed.port == 18899:
+                raise ValueError("Our Free Model gateway cannot be used as local inference")
 
     def _read_saved_key(self) -> str:
         try:
@@ -159,10 +164,11 @@ class OpenAICompatibleModel:
             raise ModelUnavailable("AI model is not configured")
         if not self.api_key and not self.is_local:
             raise ModelUnavailable("AI API key is not configured")
-        if self.provider == "dsh-sdk":
+        if self.provider in {"dsh-sdk", "dsh-sdk-local"}:
             from .dsh_sdk import DshSdkError, run_sdk_turn
             try:
-                return run_sdk_turn(self.base_url, self.api_key, self.model, messages, json_mode=json_mode)
+                return run_sdk_turn(self.base_url, self.api_key or "mori-local-only", self.model, messages,
+                                    json_mode=json_mode, context_window=4096 if self.provider == "dsh-sdk-local" else None)
             except DshSdkError as exc:
                 raise ModelUnavailable(str(exc)) from exc
         url = self.base_url + "/chat/completions"

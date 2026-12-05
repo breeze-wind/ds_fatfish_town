@@ -137,3 +137,10 @@ Documentation updates and ordinary additive work should still be listed in `AI_H
 - Added an alternate SDK dialogue backend and launcher. The direct gateway, resident actions, Android API and SQLite are unchanged. The checked SDK profile has no shell, file editing, or external tool registrations.
 - Validation: installed DSH CLI completed a synthetic chat against a loopback substitute, with zero advertised tools; no live model request.
 - Commit: `Add isolated DSH SDK chat backend`.
+
+### Android voice and local DSH mode
+
+- Previous source: Android chat from `bfae294` and DSH SDK mode from `9d6378f`.
+- Added native voice controls and explicit local SDK route using existing shared model/status APIs. Mobile replies expose additive engine metadata. No DB schema change, vendor-account modification, or production deployment.
+- Validation: rebuilt and verified the signed debug APK and obtained a real local DSH→KoboldCpp→Qwen reply. Phone microphone and TTS remain unverified.
+- Commit: `Add Android voice turns and local DSH inference`.

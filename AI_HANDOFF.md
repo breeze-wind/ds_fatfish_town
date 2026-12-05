@@ -2,6 +2,13 @@
 
 > Update this file before ending every meaningful AI work unit. It is the short, current-state entry point for the next AI; keep durable product decisions in `README.md` and detailed evidence in `docs/`.
 
+## Android voice and genuine local inference
+
+- Android `VoiceChat.java` adds tap-to-talk, live partial transcription, final-text delivery over the existing authenticated chat API, and reply TTS. It defaults to on-device recognition and a non-network Chinese voice when installed; online system voice requires the explicit checkbox. This is turn-based audio, not streaming speech synthesis or full-duplex audio. No audio is uploaded to Mori.
+- `Start-Mori-Local.cmd` / `scripts/run_mori_local.py` start the existing KoboldCpp on 127.0.0.1:5107, discover the loaded GGUF model, and start Mori with `dsh-sdk-local` and offline mode. It accepts a custom GGUF or optional direct mode; the parent owns only its child model process. Our Free Model remains a separate cloud proxy.
+- Existing Qwen3 8B file was incomplete. Downloaded the 491,400,032-byte official Qwen2.5 0.5B Q4_K_M artifact to ignored `work/local-models/` and verified the advertised SHA-256. Real `--probe` used DSH SDK → KoboldCpp/Qwen on CPU and returned “测试成功” while Mori was configured offline; the model process was shut down afterwards. No cloud model request in the probe.
+- Built `work/android-preview/Mori-0.1.3.apk`, version code 4, verified APK Signature Scheme v2; SHA-256 `0C0573AD37A3B55D91B26E7FCE5EB54C67B4DCAE1EA76ECC1BA186846BB17F2F`. No physical-phone speech recognition, speech playback, VPN, or deployment acceptance. See `docs/voice-local-model.md`. Next: have a phone on the private HTTPS route, install the APK, and try microphone permission, Chinese dictation and reply playback while the local launcher runs.
+
 ## Isolated DSH SDK chat backend
 
 - Added `src/cyber_habitat/dsh_sdk.py` and optional `dsh-sdk` provider. It uses the official SDK stdio protocol with a fresh temporary Harness home, disables shell, terminal and filesystem/editor rows, and verifies the composed configuration before each launch. Mori's existing history, offline gate and validated attachment catalog remain authoritative. No SDK runtime is bundled into the APK.

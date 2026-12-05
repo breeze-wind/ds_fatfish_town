@@ -224,7 +224,11 @@ class HabitatRequestHandler(BaseHTTPRequestHandler):
         messages = self.server.store.mobile_conversation(resident.id)
         for item in messages:
             item["attachments"] = mobile.cards(item.pop("attachment_ids"))
-        self._send(HTTPStatus.OK, {"messages": messages})
+        model = self.server.model
+        self._send(HTTPStatus.OK, {"messages": messages, "engine": {
+            "provider": getattr(model, "provider", "openai"),
+            "local": model.is_local,
+        }})
 
     def _mobile_file(self, parsed) -> None:
         entry = self.server.mobile.open_link(parsed)

@@ -167,7 +167,7 @@ def _reply(events, pending, deadline, session, message):
     raise DshSdkError("DSH SDK did not complete its turn")
 
 
-def run_sdk_turn(base_url, api_key, model, messages, *, json_mode=False):
+def run_sdk_turn(base_url, api_key, model, messages, *, json_mode=False, context_window=None):
     command = runtime_command()
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     # Don't inherit the desktop Harness home, tokens, profile, or proxy. The
@@ -191,6 +191,8 @@ def run_sdk_turn(base_url, api_key, model, messages, *, json_mode=False):
                        APPDATA=str(root), LOCALAPPDATA=str(root), USERPROFILE=str(root), HOME=str(root),
                        DSH_SYSTEM_PROMPT=persona, NO_PROXY="127.0.0.1,localhost,::1",
                        DSH_TELEMETRY_DISABLED="1")
+            if context_window is not None:
+                env["DSH_CONTEXT_WINDOW"] = str(context_window)
             args = (*command, "--profile", "sdk-minimal", "--patch", str(patch))
             check = subprocess.run((*args, "--dump-config"), cwd=root, env=env, capture_output=True,
                                    timeout=11, check=True, creationflags=flags)

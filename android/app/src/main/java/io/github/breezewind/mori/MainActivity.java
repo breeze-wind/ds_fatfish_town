@@ -132,6 +132,23 @@ public final class MainActivity extends Activity {
         chat = new MobileChat(this, conversation, attachments);
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        if (chat != null) chat.foreground(true);
+    }
+
+    @Override protected void onPause() {
+        if (chat != null) chat.foreground(false);
+        super.onPause();
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grants) {
+        super.onRequestPermissionsResult(requestCode, permissions, grants);
+        if (chat != null && requestCode == VoiceChat.MICROPHONE_PERMISSION) {
+            chat.microphonePermission(grants.length > 0 && grants[0] == PackageManager.PERMISSION_GRANTED);
+        }
+    }
+
     @Override protected void onDestroy() {
         if (timer != null) timer.cancel();
         if (chat != null) chat.close();

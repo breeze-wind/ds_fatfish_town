@@ -20,6 +20,10 @@
 
 手机接口协议：`GET /mobile/chat` 和 `POST /mobile/chat` 需要 Bearer 令牌；发送体为 `{"message":"…"}`。响应中每条助手消息的 `attachments` 含 ID、名称、类型、大小和短期签名路径。附件路径支持 `GET`、`HEAD` 与单段 `Range`，可原位播放及拖进度。环境变量须设置在服务进程；修改 `.env.example` 不会自动开启。
 
+## 聊天语音
+
+连接 Mori 后点「🎙 说话」。默认尝试本机语音识别；如果手机没有支持的中文离线组件，可继续打字，或自行勾选系统语音联网。语音转换成文字后走原有聊天，最终回复由手机朗读。细节见 [语音与本机推理](../docs/voice-local-model.md)。语音版的构建参数为 `-PmoriVersionCode=4 -PmoriVersionName=0.1.3`。
+
 ## 构建两个私测包
 
 准备 JDK 17、Gradle 8.11.1、Android SDK Platform 35 和 Build Tools 35.0.0。使用同一 Windows 用户和 Gradle 配置构建两包，以复用同一调试签名。将 SDK 路径设置到 `ANDROID_HOME`，或写进忽略的 `android/local.properties`。从仓库根目录运行：

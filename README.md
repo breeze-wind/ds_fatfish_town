@@ -24,6 +24,8 @@ Mori's dialogue prompt and model parameters are tracked in [the dialogue design 
 
 **用 DSH 的 Our Free Model**：开启 DSH 本机网关后用 `Start-Mori-DSH.cmd` 选择模型。Mori 将它作为云端代理，安卓无需更新。可选 `Start-Mori-DSH-SDK.cmd` 通过 DSH 会话生成回复。见 [接法与离线行为](docs/dsh-ofm.md)。
 
+**安卓语音和本地模型**：聊天新增即时转写与回复朗读；`Start-Mori-Local.cmd` 管理本机 KoboldCpp，并通过隔离 DSH SDK 生成回复。见 [语音与本机推理](docs/voice-local-model.md)。
+
 ## Quick start
 
 Requires Python 3.11+; the core uses only the standard library.
