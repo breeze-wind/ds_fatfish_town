@@ -2,6 +2,12 @@
 
 > Update this file before ending every meaningful AI work unit. It is the short, current-state entry point for the next AI; keep durable product decisions in `README.md` and detailed evidence in `docs/`.
 
+## Android APK update prototype
+
+- Added native Android application `io.github.breezewind.mori` under `android/`. It packages the original illustration only, responds to taps and stores one note with private SharedPreferences. A user-selected APK is staged in cache, checked for matching identity and certificate plus greater versionCode, and handed to the Android system installer on request. No network permission, no in-phone AI code execution or signing key.
+- `scripts/build_mori_android_preview.ps1` builds version 1 and 2 with the same development signer. Version 2 enables a foreground ten-second native vibration timer; upgrade acceptance requires both the timer and v1 note on a physical device.
+- Fetch showed zero divergence. Milestone: `Add Android shell and signed APK update flow`. See `android/README.md` for build requirements and instructions. No server deployment or physical device acceptance. Next: build the pair with the SDK, check installation, then wire the chat-to-DSH build job and private artifact delivery.
+
 ## Local offline experience
 
 - Added a process-wide offline switch to `service.py` and `ai.py`. Start in this mode by setting the process environment variable `HABITAT_OFFLINE=1`, or toggle it in Settings → Model connection. Remote completions and OneBot are blocked while enabled; enabling pauses scheduled autonomy. An existing loopback model remains available and its requests bypass proxy settings. A DeepSeek key saved from the browser is loaded only for the official DeepSeek route.

@@ -18,6 +18,8 @@ Mori's dialogue prompt and model parameters are tracked in [the dialogue design 
 
 **离线体验**：启动 Mori 后打开「设置 → 模型连接 → 离线模式」。动作、聊天历史和备忘继续使用本机服务；云端模型与 QQ 暂停，已有的自动回合停止。本机模型若已配置仍可聊天；没有可用模型时，草稿存在当前浏览器，恢复连接也不会自动发送。开关随服务进程重启重置；如需每次冷启动即离线，在启动前设置 `HABITAT_OFFLINE=1`。配置本机模型需要先启动兼容服务，再用 `HABITAT_AI_BASE_URL` 和 `HABITAT_AI_MODEL` 指向它，见 `.env.example`。
 
+**Android 私测原型**：新增原生离线首页、手机本地备忘与 APK 导入更新入口。[安卓构建与升级说明](android/README.md)包含两个递增版本的构建方法，以及检查新功能和旧备忘的真机流程。
+
 ## Quick start
 
 Requires Python 3.11+; the core uses only the standard library.

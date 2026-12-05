@@ -1,0 +1,28 @@
+plugins {
+    id 'com.android.application' version '8.9.0'
+}
+
+android {
+    namespace 'io.github.breezewind.mori'
+    compileSdk 35
+    buildFeatures { buildConfig true }
+    defaultConfig {
+        applicationId 'io.github.breezewind.mori'
+        minSdk 28
+        targetSdk 35
+        versionCode providers.gradleProperty('moriVersionCode').orElse('1').get().toInteger()
+        versionName providers.gradleProperty('moriVersionName').orElse('0.1.0').get()
+        buildConfigField 'boolean', 'FOCUS_TIMER', (providers.gradleProperty('moriFocusTimer').orElse('false').get() == 'true' ? 'true' : 'false')
+    }
+    sourceSets.main.assets.srcDir(layout.buildDirectory.dir('moriAssets'))
+}
+
+tasks.register('copyMoriArt', Copy) {
+    from rootProject.file('../src/cyber_habitat/mori.webp')
+    into layout.buildDirectory.dir('moriAssets')
+}
+tasks.named('preBuild').configure { dependsOn 'copyMoriArt' }
+
+dependencies {
+    implementation 'androidx.core:core:1.13.1'
+}
