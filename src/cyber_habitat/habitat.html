@@ -110,7 +110,7 @@
 </main>
 <div id="settings" class="extras">
 <details><summary>桌宠外观</summary><section><label><input id="whalePreview" type="checkbox" checked> 预览社区大肥鱼动画</label><p class="muted">本机非商业预览。素材缺失、播放器不支持透明 WebM 或系统开启“减少动态效果”时，显示 Mori 插画。</p></section></details>
-<details><summary>模型连接</summary><section><div class="row"><input id="apiKey" type="password" autocomplete="off" placeholder="在本机输入 DeepSeek API Key" aria-label="DeepSeek API Key"><label><input id="rememberKey" type="checkbox" checked> 保存到本机配置</label><button id="connect">连接 DeepSeek</button><button id="disconnect">本次断开</button><button id="forgetKey">删除本机保存的密钥</button></div><p class="muted">保存后密钥以明文写入本项目已忽略的 <code>.env</code>；发送消息时，相关内容会发给 DeepSeek。</p></section></details>
+<details><summary>模型连接</summary><section><p><label><input type="checkbox" id="offlineMode" disabled> 离线模式（暂停云端与 QQ）</label></p><div class="row"><input id="apiKey" type="password" autocomplete="off" placeholder="在本机输入 DeepSeek API Key" aria-label="DeepSeek API Key"><label><input id="rememberKey" type="checkbox" checked> 保存到本机配置</label><button id="connect">连接 DeepSeek</button><button id="disconnect">本次断开</button><button id="forgetKey">删除本机保存的密钥</button></div><p class="muted">保存后密钥以明文写入本项目已忽略的 <code>.env</code>；发送消息时，相关内容会发给 DeepSeek。</p></section></details>
 <details><summary>她记住的事</summary><section><p class="muted">只有你主动保存的内容会成为长期备忘。保存于本机数据库；以后聊天时会随消息发给当前连接的模型（默认 DeepSeek）。你可以修改或删除备忘；删除不会清除原聊天记录。</p><div class="row"><input id="memoryText" maxlength="240" placeholder="例如：我喜欢安静的海边" aria-label="要保存的备忘"><button id="addMemory">记住</button></div><ul id="memories"></ul></section></details>
 <details><summary>世界与居民</summary><section><div class="row"><input id="name" value="Mori" maxlength="80" aria-label="角色名字"><button id="create">让角色进场</button><button id="tick">规则推进一天</button><button id="aiTick" disabled>AI 推进一天</button><button id="refresh">刷新世界</button></div><div id="residents" class="cards"></div></section></details>
 <details><summary>自主生活（可选）</summary><section><p class="muted">默认暂停。开启后居民会定时自己决定动作；服务重启时自动暂停。</p><div class="row"><label>间隔（分钟） <input id="intervalMinutes" type="number" min="1" max="1440" value="30" style="width:75px"></label><label>每天最多 <input id="dailyLimit" type="number" min="1" max="48" value="24" style="width:65px"></label><button id="startLife" disabled>开启自主生活</button><button id="stopLife">暂停</button></div><p id="lifeStatus" class="muted">正在读取状态…</p></section></details>
@@ -120,6 +120,31 @@ const $ = id => document.getElementById(id);
 const labels = {'resident.created':'进入世界','resident.memory_added':'记住备忘','resident.memory_updated':'修改备忘','resident.memory_deleted':'删除备忘','action.applied':'完成动作','action.blocked':'动作被阻止','world.discovery':'发现','world.weather':'天气','world.visitor':'访客','world.tick':'规则回合结束','world.ai_tick':'AI 回合结束','ai.proposal.rejected':'AI 提议被拒绝','resident.spoke':'说话'};
 const actions = {rest:'休息',learn:'学习',socialize:'社交',explore:'探索',create:'创作',attack:'攻击'};
 let aiConfigured = false;
+let aiStatusKnown = false;
+let savingMode = false;
+let sending = false;
+let route = '';
+let draftResident = '';
+const draftKey = resident => 'habitat.chat.draft.' + resident;
+function saveDraft() {
+  if (!draftResident) return;
+  try {
+    if ($('chatMessage').value) localStorage.setItem(draftKey(draftResident), $('chatMessage').value);
+    else localStorage.removeItem(draftKey(draftResident));
+  } catch {}
+}
+function selectDraft() {
+  const next = $('chatResident').value;
+  if (next === draftResident) return;
+  saveDraft();
+  draftResident = next;
+  $('chatMessage').value = '';
+  try { if (next) $('chatMessage').value = localStorage.getItem(draftKey(next)) || ''; } catch {}
+}
+function renderSend() {
+  $('send').disabled = sending || savingMode || !$('chatResident').value;
+  $('send').textContent = aiConfigured ? '发送' : '留草稿';
+}
 let petStateTimer;
 let restingState = 'idle';
 const petButton = $('petButton');
@@ -264,7 +289,7 @@ async function refresh() {
   for (const resident of people.residents) { const option = document.createElement('option'); option.value = resident.id; option.textContent = resident.name; selector.append(option); }
   if (people.residents.some(r => r.id === selected)) selector.value = selected;
   renderCompanion(people.residents.find(r => r.id === selector.value));
-  $('send').disabled = !aiConfigured || !selector.value;
+  selectDraft(); renderSend();
   const cards = $('residents'); cards.replaceChildren();
   if (!people.residents.length) cards.textContent = '还没有居民。点击“让角色进场”。';
   for (const resident of people.residents) {
@@ -382,14 +407,30 @@ $('aiTick').onclick = async () => {
 };
 $('send').onclick = async () => {
   const resident = $('chatResident').value; const message = $('chatMessage').value.trim();
-  if (!resident || !message) return;
-  $('send').disabled = true;
+  if (!resident || !message || sending || savingMode) return;
+  saveDraft();
+  if (!aiStatusKnown || !aiConfigured || (route === 'cloud' && !navigator.onLine)) {
+    $('message').textContent = '已留在本机草稿；有可用模型后再点发送。';
+    return;
+  }
+  const draft = $('chatMessage').value;
+  sending = true; renderSend();
   setPetState('thinking'); setCaption('正在想', 'Mori 正在整理想说的话…');
-  try { await api(`/residents/${encodeURIComponent(resident)}/conversation`, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message})}); $('chatMessage').value = ''; await refresh(); setPetState('speaking', 1800); }
-  catch (error) { $('message').textContent = error.message; setCaption('连接遇到问题', '这句话暂时没能送达，可以再试一次。'); setPetState(restingState); }
-  finally { $('send').disabled = !aiConfigured || !$('chatResident').value; }
+  try { await api(`/residents/${encodeURIComponent(resident)}/conversation`, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message})}); if (draftResident === resident && $('chatMessage').value === draft) {
+    $('chatMessage').value = ''; saveDraft();
+  } else if (draftResident !== resident) {
+    try { if (localStorage.getItem(draftKey(resident)) === draft) localStorage.removeItem(draftKey(resident)); } catch {}
+  }
+  setPetState('speaking', 1800);
+  refresh().catch(() => { $('message').textContent = '消息已送达，刷新页面可重看记录。'; }); }
+  catch (error) { $('message').textContent = '没有收到回复。草稿已保留，请先查看记录再重试。'; setCaption('连接遇到问题', '草稿还在，可以稍后再试。'); setPetState(restingState); }
+  finally { sending = false; renderSend(); }
 };
-$('chatResident').onchange = () => Promise.all([loadConversation(), loadMemories()]).catch(error => $('message').textContent = error.message);
+$('chatResident').onchange = () => {
+  selectDraft(); renderSend();
+  Promise.all([loadConversation(), loadMemories()]).catch(error => $('message').textContent = error.message);
+};
+$('chatMessage').addEventListener('input', saveDraft);
 $('addMemory').onclick = async () => {
   const resident = $('chatResident').value; const content = $('memoryText').value.trim();
   if (!resident) { $('message').textContent = '先让角色进场'; return; }
@@ -405,11 +446,32 @@ $('chatMessage').onfocus = () => { if (!['thinking', 'greeting', 'speaking'].inc
 $('chatMessage').onblur = () => { if ($('petButton').dataset.state === 'listening') setPetState(restingState); };
 function showAiStatus(status) {
   aiConfigured = status.configured;
+  aiStatusKnown = true;
+  route = status.route;
+  $('offlineMode').checked = status.offline_only;
+  $('offlineMode').disabled = savingMode;
   const source = status.key_source === 'local_config' ? '（本机配置）' : status.key_source === 'environment' ? '（环境变量）' : '';
-  $('aiStatus').textContent = status.configured ? `AI 已连接：${status.model}${source}` : 'AI 未连接；输入密钥后可对话和 AI 推进';
-  $('aiTick').disabled = !status.configured; $('send').disabled = !status.configured || !$('chatResident').value;
+  $('aiStatus').textContent = status.configured
+    ? `${route === 'local' ? '本机模型' : '云端模型'}已配置：${status.model}${source}`
+    : status.offline_only ? '离线 · 陪伴与备忘可用' : 'AI 未配置 · 陪伴与备忘可用';
+  $('aiTick').disabled = !status.configured; renderSend();
   $('startLife').disabled = !status.configured;
 }
+$('offlineMode').addEventListener('change', async () => {
+  const enabled = $('offlineMode').checked;
+  savingMode = true; $('offlineMode').disabled = true; renderSend();
+  try {
+    showAiStatus(await api('/ai/offline', {method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({enabled})}));
+    $('message').textContent = enabled ? '已暂停云端、QQ 和自动回合。本机模型仍可用。' : '已退出离线模式，草稿不会自动发送。';
+    await refreshLife();
+  } catch (error) {
+    $('message').textContent = error.message;
+    try { showAiStatus(await api('/ai/status')); } catch { aiStatusKnown = false; aiConfigured = false; $('offlineMode').checked = !enabled; }
+  } finally {
+    savingMode = false; $('offlineMode').disabled = !aiStatusKnown; renderSend();
+  }
+});
 async function refreshLife() {
   const life = await api('/autonomy');
   const next = life.next_at ? new Date(life.next_at * 1000).toLocaleTimeString() : '未安排';

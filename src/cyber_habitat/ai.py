@@ -7,7 +7,7 @@ import os
 from ipaddress import ip_address
 from pathlib import Path
 from urllib.parse import urlsplit
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 
 PERSONA = (
@@ -48,6 +48,7 @@ class OpenAICompatibleModel:
         self.config_path = Path(configured_path) if configured_path else Path.cwd() / ".env"
         self.base_url = (base_url or os.environ.get("HABITAT_AI_BASE_URL", "https://api.deepseek.com")).rstrip("/")
         self.model = model or os.environ.get("HABITAT_AI_MODEL", "deepseek-flash")
+        self.offline_only = os.environ.get("HABITAT_OFFLINE") == "1"
         self.key_source = "none"
         if api_key is not None:
             self.api_key = api_key
@@ -58,7 +59,7 @@ class OpenAICompatibleModel:
             if not self.api_key and self.base_url == "https://api.deepseek.com":
                 self.api_key = os.environ.get("DEEPSEEK_API_KEY", "")
                 self.key_source = "environment" if self.api_key else "none"
-            if not self.api_key:
+            if not self.api_key and self.base_url == "https://api.deepseek.com":
                 self.api_key = self._read_saved_key()
                 self.key_source = "local_config" if self.api_key else "none"
         if self.base_url:
@@ -119,16 +120,25 @@ class OpenAICompatibleModel:
         temporary.replace(self.config_path)
 
     @property
+    def is_local(self) -> bool:
+        hostname = urlsplit(self.base_url).hostname
+        if hostname == "localhost":
+            return True
+        try:
+            return ip_address(hostname or "").is_loopback
+        except ValueError:
+            return False
+
+    @property
     def ready(self) -> bool:
         if not self.base_url or not self.model:
             return False
-        hostname = urlsplit(self.base_url).hostname
-        return bool(self.api_key or hostname in {"localhost", "127.0.0.1", "::1"})
+        return self.is_local or (not self.offline_only and bool(self.api_key))
 
     def complete(self, messages: list[dict[str, str]], *, json_mode: bool = False) -> str:
         if not self.ready:
             raise ModelUnavailable("AI model is not configured")
-        if not self.api_key and urlsplit(self.base_url).hostname not in {"localhost", "127.0.0.1", "::1"}:
+        if not self.api_key and not self.is_local:
             raise ModelUnavailable("AI API key is not configured")
         url = self.base_url + "/chat/completions"
         request_body: dict[str, object] = {"model": self.model, "messages": messages,
@@ -146,7 +156,10 @@ class OpenAICompatibleModel:
             headers["Authorization"] = "Bearer " + self.api_key
         request = Request(url, data=payload, headers=headers, method="POST")
         try:
-            with build_opener(_NoRedirect).open(request, timeout=45) as response:
+            handlers = [_NoRedirect]
+            if self.is_local:
+                handlers.append(ProxyHandler({}))
+            with build_opener(*handlers).open(request, timeout=45) as response:
                 raw = response.read(131_073)
         except Exception as exc:
             raise ModelUnavailable(f"AI model request failed: {type(exc).__name__}") from exc

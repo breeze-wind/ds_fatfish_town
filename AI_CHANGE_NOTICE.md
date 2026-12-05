@@ -100,3 +100,11 @@ Documentation updates and ordinary additive work should still be listed in `AI_H
 - Validation: staged whitespace and added secret-pattern checks; browser playback remains unverified.
 - Next owner: inspect source clip framing if a scale change remains inside the animation.
 - Commit: `Crossfade Mori action clips without flashing the fallback`.
+
+### Mori offline mode
+
+- Previous source: existing model provider, resident HTTP service and browser chat.
+- Changed: `ai.py`, `service.py` and `habitat.html`; added `POST /ai/offline` and additive model status fields.
+- Offline mode blocks cloud inference and QQ at the service; browser drafts do not alter stored conversation history. No SQLite migration.
+- Validation: staged whitespace and secret-pattern review; runtime and disconnected-device checks remain open.
+- Commit: `Add Mori offline mode and local chat drafts`.

@@ -2,6 +2,12 @@
 
 > Update this file before ending every meaningful AI work unit. It is the short, current-state entry point for the next AI; keep durable product decisions in `README.md` and detailed evidence in `docs/`.
 
+## Local offline experience
+
+- Added a process-wide offline switch to `service.py` and `ai.py`. Start in this mode by setting the process environment variable `HABITAT_OFFLINE=1`, or toggle it in Settings → Model connection. Remote completions and OneBot are blocked while enabled; enabling pauses scheduled autonomy. An existing loopback model remains available and its requests bypass proxy settings. A DeepSeek key saved from the browser is loaded only for the official DeepSeek route.
+- `habitat.html` reports local/cloud configuration, keeps separate drafts per resident in browser local storage, and never auto-sends them. Existing localhost endpoints serve the world, animation, history and saved notes. No bundled local model and no native app was built. Use the existing Windows launcher and open the local page.
+- Fetch succeeded; local main had only the unpublished fish-house preview commit ahead of origin. No runtime/phone test or deployment was performed. Commit: `Add Mori offline mode and local chat drafts`. Next: cold-start on a disconnected machine, then repeat with a preinstalled local model; choose a stable Android application ID and signing key before distributing any private APK.
+
 ## fish-house default theme preview — 2026-12-02
 
 - Upstream: `jiuchai/fish-house@a3245661ea5bc659fb8656f4ddd21002eed6c26e`, `assets/default_theme.zip`. The manifest supplies seven MP4s. Extracted verbatim into ignored `work/fish-house-preview/` with `python -X utf8 scripts/import_fish_house_preview.py work/fish-house-preview/upstream/assets/default_theme.zip`. The importer checks types, bounds and MP4 signature and writes to fixed destinations. No direct asset license was identified in theme metadata.

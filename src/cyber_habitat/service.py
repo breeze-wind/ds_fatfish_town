@@ -161,6 +161,12 @@ class HabitatRequestHandler(BaseHTTPRequestHandler):
             return None
         return value
 
+    def _ai_status(self) -> dict[str, object]:
+        model = self.server.model
+        return {"configured": model.ready, "model": model.model if model.ready else None,
+                "key_source": model.key_source, "offline_only": model.offline_only,
+                "route": "local" if model.is_local else "cloud"}
+
     def do_GET(self) -> None:
         if not self._host_is_local():
             self._error(HTTPStatus.BAD_REQUEST, "Host must be localhost or a loopback address")
@@ -192,9 +198,7 @@ class HabitatRequestHandler(BaseHTTPRequestHandler):
             self._send(HTTPStatus.OK, {"status": "ok"})
             return
         if parsed.path == "/ai/status":
-            self._send(HTTPStatus.OK, {"configured": self.server.model.ready,
-                                       "model": self.server.model.model if self.server.model.ready else None,
-                                       "key_source": self.server.model.key_source})
+            self._send(HTTPStatus.OK, self._ai_status())
             return
         if parsed.path == "/autonomy":
             self._send(HTTPStatus.OK, self.server.autonomy.status())
@@ -264,6 +268,19 @@ class HabitatRequestHandler(BaseHTTPRequestHandler):
         body = self._read_json()
         if body is None:
             return
+        if parsed.path == "/ai/offline":
+            origin = self.headers.get("Origin")
+            if origin and origin != f"http://{self.headers.get('Host', '')}":
+                self._error(HTTPStatus.FORBIDDEN, "cross-origin mode changes are not allowed")
+                return
+            if set(body) != {"enabled"} or type(body["enabled"]) is not bool:
+                self._error(HTTPStatus.BAD_REQUEST, "body requires boolean enabled")
+                return
+            self.server.model.offline_only = body["enabled"]
+            if body["enabled"]:
+                self.server.autonomy.configure(None, enabled=False)
+            self._send(HTTPStatus.OK, self._ai_status())
+            return
         if parsed.path == "/ai/connect":
             origin = self.headers.get("Origin")
             if origin and origin != f"http://{self.headers.get('Host', '')}":
@@ -288,10 +305,12 @@ class HabitatRequestHandler(BaseHTTPRequestHandler):
             else:
                 self.server.model.api_key = key
                 self.server.model.key_source = "memory"
-            self._send(HTTPStatus.OK, {"configured": True, "model": self.server.model.model,
-                                       "key_source": self.server.model.key_source})
+            self._send(HTTPStatus.OK, self._ai_status())
             return
         if parsed.path == "/integrations/onebot/events":
+            if self.server.model.offline_only:
+                self._error(HTTPStatus.SERVICE_UNAVAILABLE, "OneBot is paused in offline mode")
+                return
             text = self.server.onebot.accepts(self.headers.get("Authorization"), body)
             if text is None:
                 self._error(HTTPStatus.UNAUTHORIZED, "invalid or unsupported OneBot event")
@@ -326,7 +345,7 @@ class HabitatRequestHandler(BaseHTTPRequestHandler):
             if forget:
                 self.server.model.forget_saved_key()
             self.server.autonomy.configure(None, enabled=False)
-            self._send(HTTPStatus.OK, {"configured": False, "saved_key_removed": forget})
+            self._send(HTTPStatus.OK, {**self._ai_status(), "saved_key_removed": forget})
             return
         if parsed.path == "/autonomy":
             if set(body) - {"enabled", "resident_id", "interval_seconds", "max_calls_per_day"} or type(body.get("enabled")) is not bool:

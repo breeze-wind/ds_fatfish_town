@@ -16,6 +16,8 @@ Mori's dialogue prompt and model parameters are tracked in [the dialogue design 
 
 **两人小屋**：独立的双人文字房间，启动 `Start-Duo.cmd` 获取两个座位的邀请。异地使用走私人 HTTPS 入口，原有的 Mori 服务保持本机使用。详见 [两人小屋说明](docs/two-person-room.md)。
 
+**离线体验**：启动 Mori 后打开「设置 → 模型连接 → 离线模式」。动作、聊天历史和备忘继续使用本机服务；云端模型与 QQ 暂停，已有的自动回合停止。本机模型若已配置仍可聊天；没有可用模型时，草稿存在当前浏览器，恢复连接也不会自动发送。开关随服务进程重启重置；如需每次冷启动即离线，在启动前设置 `HABITAT_OFFLINE=1`。配置本机模型需要先启动兼容服务，再用 `HABITAT_AI_BASE_URL` 和 `HABITAT_AI_MODEL` 指向它，见 `.env.example`。
+
 ## Quick start
 
 Requires Python 3.11+; the core uses only the standard library.
