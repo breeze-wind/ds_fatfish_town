@@ -6,7 +6,7 @@
 
 - Added `Attachments.java`: on-demand HTTPS streaming or preview, download into app-private storage, persistent cards with Open/Share, and APK handoff to the existing validator/installer. Supports a local preview screen via pasted HTTPS links; no Android chat/backend send path yet. Limits, supported formats and future attachment metadata are documented in `android/README.md`.
 - Updated Android manifest and FileProvider private paths; `MainActivity` reuses the existing installer for a downloaded APK. No Windows, server or signing changes.
-- Git fetch matched origin before changes. Commit: `Add Android attachment preview and download cards`. Staged whitespace and credential pattern reviewed. Next: build the APK, verify MP4/PDF/ZIP/APK on a phone, and feed this card renderer from authenticated chat messages.
+- Git fetch matched origin before changes. Commit: `Add Android attachment preview and download cards`. Staged whitespace and credential pattern reviewed. Gradle 8.11.1 reached dependency resolution for compileDebugJavaWithJavac but failed because no Android SDK path was available; no compiled APK or phone test. Next: finish SDK setup, build the APK, verify MP4/PDF/ZIP/APK on a phone, and feed this card renderer from authenticated chat messages.
 
 ## Android APK update prototype
 
