@@ -452,7 +452,7 @@ function showAiStatus(status) {
   $('offlineMode').disabled = savingMode;
   const source = status.key_source === 'local_config' ? '（本机配置）' : status.key_source === 'environment' ? '（环境变量）' : '';
   $('aiStatus').textContent = status.configured
-    ? `${route === 'local' ? '本机模型' : '云端模型'}已配置：${status.model}${source}`
+    ? `${status.provider === 'dsh-ofm' ? 'DSH 云端代理' : route === 'local' ? '本机模型' : '云端模型'}已配置：${status.model}${source}`
     : status.offline_only ? '离线 · 陪伴与备忘可用' : 'AI 未配置 · 陪伴与备忘可用';
   $('aiTick').disabled = !status.configured; renderSend();
   $('startLife').disabled = !status.configured;

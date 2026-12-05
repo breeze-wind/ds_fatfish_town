@@ -22,6 +22,8 @@ Mori's dialogue prompt and model parameters are tracked in [the dialogue design 
 
 **安卓版聊天附件**：手机可通过私有 HTTPS 接入一个指定角色。大肥鱼从单独投递目录选文件，消息原位显示预览、下载、打开或更新按钮。配置入口与范围见 [Android 手册](android/README.md#开启私人手机聊天)。
 
+**用 DSH 的 Our Free Model**：开启 DSH 本机网关后用 `Start-Mori-DSH.cmd` 选择模型。Mori 将它作为云端代理，安卓无需更新。见 [接法与离线行为](docs/dsh-ofm.md)。
+
 ## Quick start
 
 Requires Python 3.11+; the core uses only the standard library.

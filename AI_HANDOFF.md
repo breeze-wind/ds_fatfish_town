@@ -2,6 +2,13 @@
 
 > Update this file before ending every meaningful AI work unit. It is the short, current-state entry point for the next AI; keep durable product decisions in `README.md` and detailed evidence in `docs/`.
 
+## DSH Our Free Model adapter
+
+- `HABITAT_AI_PROVIDER=dsh-ofm` reuses the plugin's loopback OpenAI-compatible gateway. Dedicated key and explicit model; cloud/offline and filename-catalog policy are checked separately from loopback transport. Android client and existing direct DeepSeek launch path are unchanged.
+- Added `Start-Mori-DSH.cmd` and `scripts/run_mori_ofm.py`; read the existing gateway settings into process-only credentials, fetch the authenticated roster and let the user select a model. See `docs/dsh-ofm.md`.
+- Verification: temporary HTTP gateway verified roster, dedicated Local Gateway Key, Android chat, named attachments with private catalog, JSON attachment selection with explicit opt-in, and zero gateway calls in offline mode. The launcher refused to start with the real disabled gateway. Fetch matched origin before edits.
+- Inspected installed DSH desktop dependency: bare-name 2.1.0 package with local models and chat routes, port 18899 but gateway disabled. DSH had a live window, so no settings file changes or restart were made. Windows computer-use confirmation policy reserves generation of a persistent gateway key for an explicit action; no real provider call. Next: enable only the loopback gateway in DSH, run the launcher, then verify a synthetic chat against the selected real model. DSH SDK and tool layer are not wired by this adapter.
+
 ## Android chat with attachment delivery
 
 - Native `MobileChat.java` connects over authenticated HTTPS and renders attachment cards inside assistant messages. Cards can stream/preview, save and open in place, share, or invoke the existing APK verifier. Manual attachment preview remains separate.

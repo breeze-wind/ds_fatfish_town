@@ -123,3 +123,10 @@ Documentation updates and ordinary additive work should still be listed in `AI_H
 - Added a native chat view reusing attachment controls, authenticated mobile chat routes, signed file links with HTTP ranges, and SQLite v5 message attachment IDs. Existing browser responses retain their original shape. Cloud file-name catalog is explicit opt-in; only registered outbox items are eligible.
 - Existing databases migrate on next start. DSH submission did not run because the Windows execution policy blocked the bridge script. No phone or server was changed.
 - Commit: `Connect Android chat to Mori attachment delivery`.
+
+### DSH Our Free Model model route
+
+- Previous source: existing OpenAI-compatible model, mobile attachment selection and web connection status.
+- Changes: dedicated `dsh-ofm` adapter configuration and local launcher. A loopback gateway is treated as a cloud route for model permission and attachment disclosure. No APK schema or storage change.
+- No changes to installed DSH, current DeepSeek startup or deployment. Real gateway confirmation remains pending; see handoff.
+- Commit: `Add DSH Our Free Model gateway adapter`.

@@ -196,6 +196,7 @@ class HabitatRequestHandler(BaseHTTPRequestHandler):
         model = self.server.model
         return {"configured": model.ready, "model": model.model if model.ready else None,
                 "key_source": model.key_source, "offline_only": model.offline_only,
+                "provider": model.provider,
                 "route": "local" if model.is_local else "cloud"}
 
     def _mobile_chat(self, write: bool) -> None:

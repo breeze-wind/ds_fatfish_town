@@ -46,20 +46,27 @@ class OpenAICompatibleModel:
                  api_key: str | None = None, config_path: str | Path | None = None):
         configured_path = config_path or os.environ.get("HABITAT_AI_CONFIG_PATH")
         self.config_path = Path(configured_path) if configured_path else Path.cwd() / ".env"
-        self.base_url = (base_url or os.environ.get("HABITAT_AI_BASE_URL", "https://api.deepseek.com")).rstrip("/")
-        self.model = model or os.environ.get("HABITAT_AI_MODEL", "deepseek-flash")
+        provider = os.environ.get("HABITAT_AI_PROVIDER", "openai").strip().lower()
+        if provider not in {"openai", "dsh-ofm"}:
+            raise ValueError("HABITAT_AI_PROVIDER must be openai or dsh-ofm")
+        self.provider = provider
+        ofm = provider == "dsh-ofm"
+        default_url = "http://127.0.0.1:18899/v1" if ofm else "https://api.deepseek.com"
+        self.base_url = (base_url or os.environ.get("HABITAT_AI_BASE_URL", default_url)).rstrip("/")
+        self.model = model or os.environ.get("HABITAT_AI_MODEL", "" if ofm else "deepseek-flash")
         self.offline_only = os.environ.get("HABITAT_OFFLINE") == "1"
         self.key_source = "none"
         if api_key is not None:
             self.api_key = api_key
             self.key_source = "memory" if api_key else "none"
         else:
-            self.api_key = os.environ.get("HABITAT_AI_API_KEY", "")
+            variable = "HABITAT_DSH_OFM_KEY" if ofm else "HABITAT_AI_API_KEY"
+            self.api_key = os.environ.get(variable, "")
             self.key_source = "environment" if self.api_key else "none"
-            if not self.api_key and self.base_url == "https://api.deepseek.com":
+            if not ofm and not self.api_key and self.base_url == "https://api.deepseek.com":
                 self.api_key = os.environ.get("DEEPSEEK_API_KEY", "")
                 self.key_source = "environment" if self.api_key else "none"
-            if not self.api_key and self.base_url == "https://api.deepseek.com":
+            if not ofm and not self.api_key and self.base_url == "https://api.deepseek.com":
                 self.api_key = self._read_saved_key()
                 self.key_source = "local_config" if self.api_key else "none"
         if self.base_url:
@@ -75,6 +82,8 @@ class OpenAICompatibleModel:
                 raise ValueError("AI URL must use HTTPS or local loopback HTTP")
             if not parsed.hostname:
                 raise ValueError("AI URL needs a host")
+            if ofm and (not local or parsed.path != "/v1"):
+                raise ValueError("DSH Our Free Model must use a loopback /v1 gateway")
 
     def _read_saved_key(self) -> str:
         try:
@@ -120,7 +129,7 @@ class OpenAICompatibleModel:
         temporary.replace(self.config_path)
 
     @property
-    def is_local(self) -> bool:
+    def is_loopback(self) -> bool:
         hostname = urlsplit(self.base_url).hostname
         if hostname == "localhost":
             return True
@@ -130,12 +139,22 @@ class OpenAICompatibleModel:
             return False
 
     @property
+    def is_local(self) -> bool:
+        """A local inference route, not merely a local HTTP listener."""
+        gateway = self.provider == "dsh-ofm" or (
+            self.is_loopback and urlsplit(self.base_url).port == 18899
+        )
+        return self.is_loopback and not gateway
+
+    @property
     def ready(self) -> bool:
         if not self.base_url or not self.model:
             return False
         return self.is_local or (not self.offline_only and bool(self.api_key))
 
     def complete(self, messages: list[dict[str, str]], *, json_mode: bool = False) -> str:
+        if self.offline_only and not self.is_local:
+            raise ModelUnavailable("Cloud model is disabled in offline mode")
         if not self.ready:
             raise ModelUnavailable("AI model is not configured")
         if not self.api_key and not self.is_local:
@@ -157,7 +176,7 @@ class OpenAICompatibleModel:
         request = Request(url, data=payload, headers=headers, method="POST")
         try:
             handlers = [_NoRedirect]
-            if self.is_local:
+            if self.is_loopback:
                 handlers.append(ProxyHandler({}))
             with build_opener(*handlers).open(request, timeout=45) as response:
                 raw = response.read(131_073)
