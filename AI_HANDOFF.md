@@ -2,6 +2,12 @@
 
 > Update this file before ending every meaningful AI work unit. It is the short, current-state entry point for the next AI; keep durable product decisions in `README.md` and detailed evidence in `docs/`.
 
+## Android attachment cards
+
+- Added `Attachments.java`: on-demand HTTPS streaming or preview, download into app-private storage, persistent cards with Open/Share, and APK handoff to the existing validator/installer. Supports a local preview screen via pasted HTTPS links; no Android chat/backend send path yet. Limits, supported formats and future attachment metadata are documented in `android/README.md`.
+- Updated Android manifest and FileProvider private paths; `MainActivity` reuses the existing installer for a downloaded APK. No Windows, server or signing changes.
+- Git fetch matched origin before changes. Commit: `Add Android attachment preview and download cards`. Staged whitespace and credential pattern reviewed. Next: build the APK, verify MP4/PDF/ZIP/APK on a phone, and feed this card renderer from authenticated chat messages.
+
 ## Android APK update prototype
 
 - Added native Android application `io.github.breezewind.mori` under `android/`. It packages the original illustration only, responds to taps and stores one note with private SharedPreferences. A user-selected APK is staged in cache, checked for matching identity and certificate plus greater versionCode, and handed to the Android system installer on request. No network permission, no in-phone AI code execution or signing key.

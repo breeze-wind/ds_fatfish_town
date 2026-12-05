@@ -108,3 +108,11 @@ Documentation updates and ordinary additive work should still be listed in `AI_H
 - Offline mode blocks cloud inference and QQ at the service; browser drafts do not alter stored conversation history. No SQLite migration.
 - Validation: staged whitespace and secret-pattern review; runtime and disconnected-device checks remain open.
 - Commit: `Add Mori offline mode and local chat drafts`.
+
+### Android attachment files
+
+- Previous source: Android updater in `324b888`.
+- Changed: attachment panel and private FileProvider directory, internet permission, and shared installer entry in `MainActivity`. Existing manually selected files use the same verification path.
+- Compatibility: no data migration or remote deployment; Android chat delivery remains open.
+- Validation: staged diff review; see handoff for build status. Next owner: Android client integration.
+- Commit: `Add Android attachment preview and download cards`.

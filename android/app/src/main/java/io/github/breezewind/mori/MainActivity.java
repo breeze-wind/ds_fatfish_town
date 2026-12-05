@@ -37,6 +37,7 @@ public final class MainActivity extends Activity {
     private Button retryButton;
     private boolean copying;
     private CountDownTimer timer;
+    private Attachments attachments;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -120,10 +121,12 @@ public final class MainActivity extends Activity {
         retryButton = button(content, "继续安装已选版本");
         retryButton.setVisibility(pending().isFile() ? View.VISIBLE : View.GONE);
         retryButton.setOnClickListener(view -> offerInstall());
+        attachments = new Attachments(this, content);
     }
 
     @Override protected void onDestroy() {
         if (timer != null) timer.cancel();
+        if (attachments != null) attachments.close();
         super.onDestroy();
     }
 
@@ -210,13 +213,14 @@ public final class MainActivity extends Activity {
             throw new IOException("安装包与当前 Mori 的签名不同。");
     }
 
-    private void offerInstall() {
+    private void offerInstall() { offerInstall(pending()); }
+
+    void offerInstall(File apk) {
         if (isFinishing() || isDestroyed()) return;
         try {
-            File apk = pending();
             validateUpdate(apk);
             if (!getPackageManager().canRequestPackageInstalls()) {
-                status.setText("允许 Mori 发起安装后，返回并点「继续安装已选版本」。");
+                status.setText("允许 Mori 发起安装后，返回并再次点击安装。");
                 startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                                          Uri.parse("package:" + getPackageName())));
                 return;
@@ -227,7 +231,9 @@ public final class MainActivity extends Activity {
             install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             startActivity(install);
         } catch (IOException | RuntimeException e) {
-            status.setText(e instanceof IOException ? e.getMessage() : "系统安装器无法打开。");
+            String message = e instanceof IOException ? e.getMessage() : "系统安装器无法打开。";
+            status.setText(message);
+            android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show();
         }
     }
 }
