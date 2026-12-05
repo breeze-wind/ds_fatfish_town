@@ -267,6 +267,7 @@ class ServiceTests(unittest.TestCase):
     def test_onebot_private_event_uses_resident_conversation(self):
         class FakeModel:
             ready = True
+            offline_only = False
             model = "fake"
 
             def complete(self, _messages, **_kwargs):
@@ -307,6 +308,7 @@ class ServiceTests(unittest.TestCase):
 
         class FakeModel:
             ready = True
+            offline_only = False
             model = "fake"
 
             def complete(self, _messages, **_kwargs):

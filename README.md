@@ -20,6 +20,8 @@ Mori's dialogue prompt and model parameters are tracked in [the dialogue design 
 
 **Android 私测原型**：新增原生离线首页、手机本地备忘与 APK 导入更新入口。[安卓构建与升级说明](android/README.md)包含两个递增版本的构建方法，以及检查新功能和旧备忘的真机流程。
 
+**安卓版聊天附件**：手机可通过私有 HTTPS 接入一个指定角色。大肥鱼从单独投递目录选文件，消息原位显示预览、下载、打开或更新按钮。配置入口与范围见 [Android 手册](android/README.md#开启私人手机聊天)。
+
 ## Quick start
 
 Requires Python 3.11+; the core uses only the standard library.

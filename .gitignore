@@ -16,3 +16,4 @@ work/
 *.jks
 *.keystore
 *.apk
+/data/mobile-outbox/

@@ -38,6 +38,7 @@ public final class MainActivity extends Activity {
     private boolean copying;
     private CountDownTimer timer;
     private Attachments attachments;
+    private MobileChat chat;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -121,11 +122,19 @@ public final class MainActivity extends Activity {
         retryButton = button(content, "继续安装已选版本");
         retryButton.setVisibility(pending().isFile() ? View.VISIBLE : View.GONE);
         retryButton.setOnClickListener(view -> offerInstall());
-        attachments = new Attachments(this, content);
+        LinearLayout conversation = new LinearLayout(this);
+        conversation.setOrientation(LinearLayout.VERTICAL);
+        content.addView(conversation);
+        LinearLayout fileTools = new LinearLayout(this);
+        fileTools.setOrientation(LinearLayout.VERTICAL);
+        content.addView(fileTools);
+        attachments = new Attachments(this, fileTools);
+        chat = new MobileChat(this, conversation, attachments);
     }
 
     @Override protected void onDestroy() {
         if (timer != null) timer.cancel();
+        if (chat != null) chat.close();
         if (attachments != null) attachments.close();
         super.onDestroy();
     }

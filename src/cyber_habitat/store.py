@@ -5,7 +5,7 @@ from pathlib import Path
 
 from .domain import Resident, WorldEvent
 
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 
 class SQLiteEventStore:
@@ -92,6 +92,20 @@ class SQLiteEventStore:
             except Exception:
                 self._db.rollback()
                 raise
+
+        if version < 5:
+            with self._db:
+                self._db.execute("BEGIN IMMEDIATE")
+                self._db.execute("ALTER TABLE conversation_messages ADD COLUMN attachment_ids TEXT NOT NULL DEFAULT '[]'")
+                self._db.execute("PRAGMA user_version = 5")
+
+    def mobile_conversation(self, resident_id: str, limit: int = 30):
+        rows = self._db.execute(
+            "SELECT role, content, attachment_ids FROM conversation_messages "
+            "WHERE resident_id = ? ORDER BY id DESC LIMIT ?", (resident_id, limit)
+        ).fetchall()
+        return [{"role": row["role"], "content": row["content"],
+                 "attachment_ids": json.loads(row["attachment_ids"])} for row in reversed(rows)]
 
     def get_intention(self, resident_id: str) -> str | None:
         row = self._db.execute("SELECT text FROM resident_intentions WHERE resident_id = ?", (resident_id,)).fetchone()
@@ -211,15 +225,16 @@ class SQLiteEventStore:
             raise
         return True
 
-    def record_exchange(self, resident_id: str, user_text: str, answer: str) -> WorldEvent:
+    def record_exchange(self, resident_id: str, user_text: str, answer: str,
+                        attachment_ids: tuple[str, ...] = ()) -> WorldEvent:
         occurred_at = datetime.now(timezone.utc).isoformat()
         payload = {"message": answer}
         try:
             self._db.execute("BEGIN IMMEDIATE")
             self._db.executemany(
-                "INSERT INTO conversation_messages (resident_id, role, content, occurred_at) VALUES (?, ?, ?, ?)",
-                [(resident_id, "user", user_text, occurred_at),
-                 (resident_id, "assistant", answer, occurred_at)],
+                "INSERT INTO conversation_messages (resident_id, role, content, occurred_at, attachment_ids) VALUES (?, ?, ?, ?, ?)",
+                [(resident_id, "user", user_text, occurred_at, "[]"),
+                 (resident_id, "assistant", answer, occurred_at, json.dumps(attachment_ids))],
             )
             cursor = self._db.execute(
                 "INSERT INTO world_events (occurred_at, event_type, subject, payload_json) VALUES (?, ?, ?, ?)",

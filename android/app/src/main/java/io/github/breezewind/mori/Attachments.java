@@ -82,7 +82,7 @@ final class Attachments {
         cards.setOrientation(LinearLayout.VERTICAL);
         parent.addView(cards);
         for (int i = 0; i < history.length() && i < MAX_CARDS; i++) {
-            try { addRow(parse(history.getString(i))); } catch (IllegalArgumentException | JSONException ignored) { }
+            try { addRow(cards, parse(history.getString(i)), true); } catch (IllegalArgumentException | JSONException ignored) { }
         }
     }
 
@@ -95,20 +95,28 @@ final class Attachments {
         if (history.length() >= MAX_CARDS) throw new IllegalArgumentException("附件已满，请移除不需要的卡片。");
         history.put(link);
         saveHistory();
-        addRow(item);
+        addRow(cards, item, true);
         return true;
     }
 
     private void saveHistory() { preferences.edit().putString("cards", history.toString()).apply(); }
 
-    private void addRow(Item item) {
+    void addMessageCard(LinearLayout parent, String link, String name, String mime, String stableKey) {
+        Item original = parse(link);
+        String safe = safeName(name);
+        if (!mime.matches("[A-Za-z0-9.+_-]+/[A-Za-z0-9.+_-]+")) mime = original.mime;
+        if (safe.toLowerCase(Locale.ROOT).endsWith(".apk")) mime = "application/vnd.android.package-archive";
+        addRow(parent, new Item(link, original.url, safe, mime, hash(stableKey)), false);
+    }
+
+    private void addRow(LinearLayout parent, Item item, boolean removable) {
         LinearLayout row = new LinearLayout(host);
         row.setOrientation(LinearLayout.VERTICAL);
         row.setPadding(dp(12), dp(8), dp(12), dp(10));
         row.setBackgroundColor(0xffe9e1f4);
         LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-1, -2);
         size.setMargins(0, dp(10), 0, dp(8));
-        cards.addView(row, size);
+        parent.addView(row, size);
 
         row.addView(text(item.name));
         File local = new File(new File(new File(host.getFilesDir(), "attachments"), item.key), item.name);
@@ -141,6 +149,7 @@ final class Attachments {
 
         Button remove = button("移除附件");
         tools.addView(remove);
+        if (!removable) remove.setVisibility(View.GONE);
         remove.setOnClickListener(view -> new AlertDialog.Builder(host)
             .setMessage("移除这张卡片及 Mori 保存的副本？")
             .setNegativeButton("取消", null)
@@ -153,7 +162,7 @@ final class Attachments {
                     if (item.link.equals(history.optString(i))) { history.remove(i); break; }
                 }
                 saveHistory();
-                cards.removeView(row);
+                parent.removeView(row);
             }).show());
 
         download.setOnClickListener(view -> {
@@ -330,13 +339,18 @@ final class Attachments {
             throw new IllegalArgumentException("附件只接受 HTTPS 直链。");
         }
         String path = url.getPath();
-        String name = path.substring(path.lastIndexOf('/') + 1).replaceAll("[\\p{Cntrl}\\\\/:*?\"<>|]", "_");
-        if (name.isEmpty() || name.equals(".") || name.equals("..") || name.length() > 75) name = "附件";
+        String name = safeName(path.substring(path.lastIndexOf('/') + 1));
         String extension = name.lastIndexOf('.') < 0 ? "" : name.substring(name.lastIndexOf('.') + 1).toLowerCase(Locale.ROOT);
         String mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension);
         if ("apk".equals(extension)) mime = "application/vnd.android.package-archive";
         if ("pdf".equals(extension)) mime = "application/pdf";
         return new Item(link, url, name, mime == null ? "application/octet-stream" : mime, hash(link));
+    }
+
+    private static String safeName(String raw) {
+        String name = raw.replaceAll("[\\p{Cntrl}\\\\/:*?\"<>|]", "_");
+        if (name.isEmpty() || name.equals(".") || name.equals("..") || name.length() > 75) name = "附件";
+        return name;
     }
 
     private static String hash(String link) {

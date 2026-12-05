@@ -2,6 +2,14 @@
 
 > Update this file before ending every meaningful AI work unit. It is the short, current-state entry point for the next AI; keep durable product decisions in `README.md` and detailed evidence in `docs/`.
 
+## Android chat with attachment delivery
+
+- Native `MobileChat.java` connects over authenticated HTTPS and renders attachment cards inside assistant messages. Cards can stream/preview, save and open in place, share, or invoke the existing APK verifier. Manual attachment preview remains separate.
+- `/mobile/chat` is opt-in, bound to one configured resident ID; `/mobile/files/` serves only signed short-lived links for staged files and accepts HEAD and byte ranges. SQLite v5 stores attachment IDs in the conversation. The regular browser contract is unchanged. Local models can see staged filenames. Cloud catalog sharing is off unless explicitly enabled.
+- Built `work/android-preview/Mori-0.1.2.apk` (version code 3) after installing SDK platform/build tools 35. Gradle :app:assembleDebug succeeded and apksigner verified APK Signature Scheme v2. SHA-256: `06DB00BD3D4C67270206E37D29C4D876EFAFEB6734BF16A8AF381A8556F39214`. APK is an ignored local artifact.
+- `python -m unittest discover -s tests -q`: 34 passed with a socket ResourceWarning. A temporary real HTTP server with a fake model produced four attachment cards (MP4, PDF, ZIP and APK transport fixture), verified byte-for-byte downloads, 206 range, HEAD, unsigned link rejection, auth rejection, history and old API shape. Not a device preview/playback test. ADB listed no device. No server deployed.
+- DSH connectivity check could not submit: Windows PowerShell blocked the existing bridge script. No script policy change. Fetch matched origin before edits; milestone commit `Connect Android chat to Mori attachment delivery`. Setup and acceptance: `android/README.md`. Next: connect a phone to the private HTTPS service, verify preview/open/install and capture any codec or installer issues.
+
 ## Android attachment cards
 
 - Added `Attachments.java`: on-demand HTTPS streaming or preview, download into app-private storage, persistent cards with Open/Share, and APK handoff to the existing validator/installer. Supports a local preview screen via pasted HTTPS links; no Android chat/backend send path yet. Limits, supported formats and future attachment metadata are documented in `android/README.md`.

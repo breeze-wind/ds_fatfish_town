@@ -116,3 +116,10 @@ Documentation updates and ordinary additive work should still be listed in `AI_H
 - Compatibility: no data migration or remote deployment; Android chat delivery remains open.
 - Validation: staged diff review; see handoff for build status. Next owner: Android client integration.
 - Commit: `Add Android attachment preview and download cards`.
+
+### Android mobile chat with downloadable attachments
+
+- Previous source: Android trial attachment cards in `8a2f766`; resident chat and SQLite store in the application core.
+- Added a native chat view reusing attachment controls, authenticated mobile chat routes, signed file links with HTTP ranges, and SQLite v5 message attachment IDs. Existing browser responses retain their original shape. Cloud file-name catalog is explicit opt-in; only registered outbox items are eligible.
+- Existing databases migrate on next start. DSH submission did not run because the Windows execution policy blocked the bridge script. No phone or server was changed.
+- Commit: `Connect Android chat to Mori attachment delivery`.
