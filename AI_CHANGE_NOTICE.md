@@ -130,3 +130,10 @@ Documentation updates and ordinary additive work should still be listed in `AI_H
 - Changes: dedicated `dsh-ofm` adapter configuration and local launcher. A loopback gateway is treated as a cloud route for model permission and attachment disclosure. No APK schema or storage change.
 - No changes to installed DSH, current DeepSeek startup or deployment. Real gateway confirmation remains pending; see handoff.
 - Commit: `Add DSH Our Free Model gateway adapter`.
+
+### Isolated DSH SDK dialogue
+
+- Previous source: the direct Our Free Model gateway adapter in `33a08c9`.
+- Added an alternate SDK dialogue backend and launcher. The direct gateway, resident actions, Android API and SQLite are unchanged. The checked SDK profile has no shell, file editing, or external tool registrations.
+- Validation: installed DSH CLI completed a synthetic chat against a loopback substitute, with zero advertised tools; no live model request.
+- Commit: `Add isolated DSH SDK chat backend`.

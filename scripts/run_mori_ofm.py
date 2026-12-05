@@ -57,6 +57,7 @@ def main() -> int:
     home = Path(os.environ.get("DSH_HOME") or Path.home() / ".dsh").expanduser()
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--settings", type=Path, default=home / "our-free-model" / "settings.json")
+    parser.add_argument("--sdk", action="store_true", help="Use isolated DSH SDK turns instead of direct HTTP")
     parser.add_argument("--model", help="Exact model ID returned by the local gateway")
     parser.add_argument("--list-models", action="store_true")
     parser.add_argument("--db", type=Path, default=ROOT / "data" / "world.sqlite3")
@@ -97,8 +98,11 @@ def main() -> int:
         return 1
 
     env = os.environ.copy()
+    if args.sdk and os.name == "nt" and not env.get("HABITAT_DSH_SDK_BIN"):
+        env.setdefault("HABITAT_DSH_SDK_NODE", "E:/node.js/node.exe")
+        env.setdefault("HABITAT_DSH_SDK_CLI", "E:/deepseek-harness/apps/cli/lib/bin.js")
     env.update(PYTHONPATH=str(ROOT / "src"), PYTHONUTF8="1", HABITAT_HOST="127.0.0.1",
-               HABITAT_AI_PROVIDER="dsh-ofm", HABITAT_AI_BASE_URL=base, HABITAT_AI_MODEL=selected,
+               HABITAT_AI_PROVIDER="dsh-sdk" if args.sdk else "dsh-ofm", HABITAT_AI_BASE_URL=base, HABITAT_AI_MODEL=selected,
                HABITAT_DSH_OFM_KEY=key)
     print(f"正在用 DSH 云端代理启动 Mori：{selected}", flush=True)
     return subprocess.call([sys.executable, "-u", "-m", "cyber_habitat", "--db", str(args.db), "serve"],

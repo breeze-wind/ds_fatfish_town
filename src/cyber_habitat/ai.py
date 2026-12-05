@@ -47,10 +47,10 @@ class OpenAICompatibleModel:
         configured_path = config_path or os.environ.get("HABITAT_AI_CONFIG_PATH")
         self.config_path = Path(configured_path) if configured_path else Path.cwd() / ".env"
         provider = os.environ.get("HABITAT_AI_PROVIDER", "openai").strip().lower()
-        if provider not in {"openai", "dsh-ofm"}:
-            raise ValueError("HABITAT_AI_PROVIDER must be openai or dsh-ofm")
+        if provider not in {"openai", "dsh-ofm", "dsh-sdk"}:
+            raise ValueError("HABITAT_AI_PROVIDER must be openai, dsh-ofm or dsh-sdk")
         self.provider = provider
-        ofm = provider == "dsh-ofm"
+        ofm = provider in {"dsh-ofm", "dsh-sdk"}
         default_url = "http://127.0.0.1:18899/v1" if ofm else "https://api.deepseek.com"
         self.base_url = (base_url or os.environ.get("HABITAT_AI_BASE_URL", default_url)).rstrip("/")
         self.model = model or os.environ.get("HABITAT_AI_MODEL", "" if ofm else "deepseek-flash")
@@ -141,7 +141,7 @@ class OpenAICompatibleModel:
     @property
     def is_local(self) -> bool:
         """A local inference route, not merely a local HTTP listener."""
-        gateway = self.provider == "dsh-ofm" or (
+        gateway = self.provider in {"dsh-ofm", "dsh-sdk"} or (
             self.is_loopback and urlsplit(self.base_url).port == 18899
         )
         return self.is_loopback and not gateway
@@ -159,6 +159,12 @@ class OpenAICompatibleModel:
             raise ModelUnavailable("AI model is not configured")
         if not self.api_key and not self.is_local:
             raise ModelUnavailable("AI API key is not configured")
+        if self.provider == "dsh-sdk":
+            from .dsh_sdk import DshSdkError, run_sdk_turn
+            try:
+                return run_sdk_turn(self.base_url, self.api_key, self.model, messages, json_mode=json_mode)
+            except DshSdkError as exc:
+                raise ModelUnavailable(str(exc)) from exc
         url = self.base_url + "/chat/completions"
         request_body: dict[str, object] = {"model": self.model, "messages": messages,
                                            "stream": False, "max_tokens": 350}

@@ -2,6 +2,13 @@
 
 > Update this file before ending every meaningful AI work unit. It is the short, current-state entry point for the next AI; keep durable product decisions in `README.md` and detailed evidence in `docs/`.
 
+## Isolated DSH SDK chat backend
+
+- Added `src/cyber_habitat/dsh_sdk.py` and optional `dsh-sdk` provider. It uses the official SDK stdio protocol with a fresh temporary Harness home, disables shell, terminal and filesystem/editor rows, and verifies the composed configuration before each launch. Mori's existing history, offline gate and validated attachment catalog remain authoritative. No SDK runtime is bundled into the APK.
+- Launch with `Start-Mori-DSH-SDK.cmd` or `run_mori_ofm.py --sdk`. The Win32 defaults reuse the existing Node binary and built DSH checkout. The ordinary OFM gateway launcher remains available.
+- Verified the actual installed DSH CLI in an isolated profile against a temporary loopback OpenAI-compatible streaming endpoint. One synthetic turn returned `Mori SDK works`; the captured model request advertised zero tools. The fixture logged a connection reset after the response; the SDK delivered the expected text and finished. No real OFM upstream, arbitrary coding workflow, phone or deployment test.
+- Git fetch matched origin. Milestone: `Add isolated DSH SDK chat backend`. Opening the existing OFM loopback gateway is still required for real use; the next verification should use non-sensitive test messages and confirm ordinary and JSON/attachment responses from the chosen model.
+
 ## DSH Our Free Model adapter
 
 - `HABITAT_AI_PROVIDER=dsh-ofm` reuses the plugin's loopback OpenAI-compatible gateway. Dedicated key and explicit model; cloud/offline and filename-catalog policy are checked separately from loopback transport. Android client and existing direct DeepSeek launch path are unchanged.
