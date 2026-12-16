@@ -9,6 +9,8 @@
 - Existing Qwen3 8B file was incomplete. Downloaded the 491,400,032-byte official Qwen2.5 0.5B Q4_K_M artifact to ignored `work/local-models/` and verified the advertised SHA-256. Real `--probe` used DSH SDK → KoboldCpp/Qwen on CPU and returned “测试成功” while Mori was configured offline; the model process was shut down afterwards. No cloud model request in the probe.
 - Built `work/android-preview/Mori-0.1.3.apk`, version code 4, verified APK Signature Scheme v2; SHA-256 `0C0573AD37A3B55D91B26E7FCE5EB54C67B4DCAE1EA76ECC1BA186846BB17F2F`. No physical-phone speech recognition, speech playback, VPN, or deployment acceptance. See `docs/voice-local-model.md`. Next: have a phone on the private HTTPS route, install the APK, and try microphone permission, Chinese dictation and reply playback while the local launcher runs.
 
+- Delivery follow-up (2026-12-16): pushed voice/local milestone `357a55c` to `breeze-wind/ds_fatfish_town`. Confirmed `E:/Mori/Start-Mori-Local.cmd` is present and APK metadata declares version 0.1.3 (code 4) and microphone permission. Started the Windows service on loopback; `GET /ai/status` reported `dsh-sdk-local`, `route=local`, `offline_only=true`, and the loaded Qwen model. SDK ADB listed no connected device. No private HTTPS relay was configured here, so phone speech and updates remain open.
+
 ## Isolated DSH SDK chat backend
 
 - Added `src/cyber_habitat/dsh_sdk.py` and optional `dsh-sdk` provider. It uses the official SDK stdio protocol with a fresh temporary Harness home, disables shell, terminal and filesystem/editor rows, and verifies the composed configuration before each launch. Mori's existing history, offline gate and validated attachment catalog remain authoritative. No SDK runtime is bundled into the APK.
