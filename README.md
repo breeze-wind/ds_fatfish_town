@@ -231,3 +231,9 @@ This is the short version of the repo-level rules in `AGENTS.md`:
 6. If GitHub is unavailable or authenticated as the wrong identity, do not push elsewhere. Preserve commits locally and state precisely what account/permission is needed.
 
 The handoff must make it possible for a new AI to act on the next step without re-reading the entire conversation or asking the user to repeat settled preferences.
+
+## 手机聊天的免费优先策略
+
+Linux 手机后端仅在挂载 /data/mori-free.sock 且配置 DeepSeek 官方接口时启用。每次模型调用先把消息和上下文交给 OFM 的 kilo-auto/free，可能由不同第三方处理。6 秒内未收到完整文本或请求失败时，改用 DeepSeek，可能产生 API 费用。上游可能继续处理超时请求。结构化任务和最终回复分别计时。离线模式禁用两条云端路线。Windows 本机独立使用 Start-Mori-Local.cmd --direct。
+
+部署时将 scripts/free_bridge.py 安装到 /opt/mori_free_bridge.py，按实际数据挂载修改 scripts/mori-free.socket 的 ListenStream，将两个 mori-free 单元放入 /etc/systemd/system，执行 systemctl daemon-reload 和 systemctl enable --now mori-free.socket。需要已有 mori-ofm 用户和回环网关。执行 systemctl disable --now mori-free.socket 可恢复 DeepSeek 单路。

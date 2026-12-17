@@ -41,6 +41,41 @@ class _NoRedirect(HTTPRedirectHandler):
         return None
 
 
+def free_reply(path, messages, json_mode, budget=6.0):
+    import socket
+    import time
+
+    deadline = time.monotonic() + budget
+    try:
+        payload = json.dumps({"messages": messages, "json": json_mode}, ensure_ascii=False).encode()
+        if len(payload) > 262143:
+            return None
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+            client.settimeout(budget)
+            client.connect(str(path))
+            client.sendall(payload + b"\n")
+            data = bytearray()
+            while len(data) <= 32768:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    return None
+                client.settimeout(remaining)
+                chunk = client.recv(4096)
+                if not chunk:
+                    break
+                data.extend(chunk)
+                if data.endswith(b"\n"):
+                    break
+            result = json.loads(data)
+            if isinstance(result, str) and result.strip():
+                if json_mode and not isinstance(json.loads(result), dict):
+                    return None
+                return result.strip()[:2000]
+    except (OSError, ValueError, RecursionError):
+        pass
+    return None
+
+
 class OpenAICompatibleModel:
     def __init__(self, base_url: str | None = None, model: str | None = None,
                  api_key: str | None = None, config_path: str | Path | None = None):
@@ -50,6 +85,7 @@ class OpenAICompatibleModel:
         if provider not in {"openai", "dsh-ofm", "dsh-sdk", "dsh-sdk-local"}:
             raise ValueError("HABITAT_AI_PROVIDER must be openai, dsh-ofm, dsh-sdk or dsh-sdk-local")
         self.provider = provider
+        self.free_socket = Path("/data/mori-free.sock") if os.name == "posix" else None
         ofm = provider in {"dsh-ofm", "dsh-sdk"}
         sdk_local = provider == "dsh-sdk-local"
         default_url = ("http://127.0.0.1:5107/v1" if sdk_local else
@@ -152,16 +188,26 @@ class OpenAICompatibleModel:
         return self.is_loopback and not gateway
 
     @property
+    def free_enabled(self):
+        return (not self.offline_only and self.provider == "openai"
+                and self.base_url == "https://api.deepseek.com"
+                and self.free_socket is not None and self.free_socket.is_socket())
+
+    @property
     def ready(self) -> bool:
         if not self.base_url or not self.model:
             return False
-        return self.is_local or (not self.offline_only and bool(self.api_key))
+        return self.is_local or self.free_enabled or (not self.offline_only and bool(self.api_key))
 
     def complete(self, messages: list[dict[str, str]], *, json_mode: bool = False) -> str:
         if self.offline_only and not self.is_local:
             raise ModelUnavailable("Cloud model is disabled in offline mode")
         if not self.ready:
             raise ModelUnavailable("AI model is not configured")
+        if self.free_enabled:
+            reply = free_reply(self.free_socket, messages, json_mode)
+            if reply:
+                return reply
         if not self.api_key and not self.is_local:
             raise ModelUnavailable("AI API key is not configured")
         if self.provider in {"dsh-sdk", "dsh-sdk-local"}:

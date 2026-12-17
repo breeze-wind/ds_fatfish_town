@@ -1,0 +1,12 @@
+[Unit]
+Description=Mori Kilo free chat
+
+[Service]
+User=mori-ofm
+ExecStart=/usr/bin/python3 /opt/mori_free_bridge.py
+StandardInput=socket
+StandardOutput=socket
+RuntimeMaxSec=7
+NoNewPrivileges=yes
+ProtectSystem=strict
+PrivateTmp=yes
