@@ -159,3 +159,10 @@ Documentation updates and ordinary additive work should still be listed in `AI_H
 - The primary mic button starts or advances a continuous session. A secondary menu provides one-shot voice and opt-in for network system speech. Ending voice does not discard a reply already requested. Backend contracts and connection preferences are compatible.
 - Gradle built and verified the matching signed APK. All 34 Python regressions passed. Next maintainer should verify first-use permissions, audio interruption, and background behavior on a phone.
 - Commit: `Simplify Android voice session controls`.
+
+### 2026-12-17 — Standalone OFM launcher
+
+- Previous source: the Windows plugin launcher in `33a08c9`. Added standalone OFM settings discovery and a synthetic, database-free probe in `scripts/run_mori_ofm.py`.
+- The desktop configuration and existing SDK flag still work through the same launcher. Standalone settings always resolve to IPv4 loopback. No mobile API or database change.
+- Validation: 34 existing Python tests passed, launcher config smoke checks passed, and the Mori model client received the expected synthetic marker through the isolated Linux ECS OFM service. Next owner should implement and verify the first role proposal workflow.
+- Commit: `Prioritize Mori work workflows and verify standalone OFM`.

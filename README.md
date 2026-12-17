@@ -4,6 +4,16 @@ Cyber Habitat is a local-first simulation core for a persistent digital world. T
 
 ## Current product direction (updated 2026-11-17)
 
+### 工作能力优先（2026-12-17）
+
+群聊延后。Mori 的近期目标是让用户从私聊发起一件工作，看到提案和产物，再决定是否应用。聊天和语音入口继续用于提要求、确认和接收结果。
+
+1. **角色与提示词。** 实现首个可验收任务「帮我创建一个擅长整理资料的角色」。Mori 生成可编辑的角色卡与提示词，用户确认后写入角色库，随后可打开新角色独立聊天。修改已有角色展示前后差异，并保留上一版。验收包括取消、重复提交、重开后查看和撤销。
+2. **附件工作。** 从用户主动交给 Mori 的文件开始，支持摘要、整理和生成结果，产物作为聊天附件返回。Android 在同一张卡片预览、保存和打开。记录输入、处理状态和产物，便于失败后重试。
+3. **DSH 与项目修改。** 在指定项目目录运行明确授权的工作，展示计划、改动和验证结果。优先使用可直接更新的角色配置和主题。涉及应用代码时，从项目生成构建和签名后的 APK，沿用已存在的更新入口。
+
+**模型验收。** 先跑通本机 DSH OFM 网关的真实模型回复，继续验证普通聊天、结构化角色提案和附件。保留现有的 DeepSeek 与离线模型入口。启用哪种模型由用户可见的配置决定；模型连接失败时，任务保留原输入和状态，便于重试。
+
 The primary product is now a polished Android desk pet and chat companion. Mori should feel vivid and human through conversation, memory, expression, motion, and restraint. Routine autonomous world activity is optional and no longer a first-release gate. A native Android shell is needed for a pet that can float above other apps; the existing web UI remains a development surface. QQ is a deferred optional channel. See [the current Android pet plan](docs/android-pet-plan.md), including the open-source reference and its asset-license boundary. Earlier autonomy-first and QQ-first roadmap sections below are historical and superseded where they conflict with this plan.
 
 The local browser prototype now puts Mori and the conversation first. It uses an original whale-girl illustration, a dedicated chat panel with a daisyUI-derived bubble layout, and interaction states for greeting, listening, thinking, speaking, and low energy. Attribution is in [Third Party Notices](THIRD_PARTY_NOTICES.md). Her displayed name, numerical state, last recorded intention, and last answer come from the existing API; an old intention is labeled as an old intention, not a current activity. This is a phone-sized **browser preview**, not an APK or an Android system overlay. The current service binds to loopback and has no user authentication, so do not publish port 8765 for phone access. Android SDK/Gradle and an attached device were not present on the development machine when this slice was built. The next gate is a native Android client, secure phone connection, then APK and device validation.

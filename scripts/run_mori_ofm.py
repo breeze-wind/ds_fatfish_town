@@ -19,11 +19,17 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def read_gateway(path: Path) -> tuple[str, str]:
+def read_gateway(path: Path, *, standalone: bool = False) -> tuple[str, str]:
     settings = json.loads(path.read_text(encoding="utf-8-sig"))
-    forward = settings.get("forward")
+    if not isinstance(settings, dict):
+        raise ValueError("本机网关设置无效。")
+    forward = (
+        {"enabled": settings.get("enabled") is not False, "host": "127.0.0.1",
+         "port": settings.get("standalonePort", 18900)}
+        if standalone else settings.get("forward")
+    )
     if not isinstance(forward, dict) or forward.get("enabled") is not True:
-        raise ValueError("请在 DSH 的 Our Free Model 设置中打开本机网关。")
+        raise ValueError("请先启动并启用 OFM 网关。")
     host = forward.get("host", "127.0.0.1")
     try:
         address = ipaddress.ip_address("127.0.0.1" if host == "localhost" else host)
@@ -56,14 +62,20 @@ def models_at(base: str, key: str) -> list[str]:
 def main() -> int:
     home = Path(os.environ.get("DSH_HOME") or Path.home() / ".dsh").expanduser()
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--settings", type=Path, default=home / "our-free-model" / "settings.json")
+    parser.add_argument("--settings", type=Path)
+    parser.add_argument("--standalone", action="store_true", help="Use the standalone OFM service settings")
     parser.add_argument("--sdk", action="store_true", help="Use isolated DSH SDK turns instead of direct HTTP")
     parser.add_argument("--model", help="Exact model ID returned by the local gateway")
-    parser.add_argument("--list-models", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--list-models", action="store_true")
+    mode.add_argument("--probe", action="store_true",
+                      help="Verify one synthetic model response without opening the Mori database")
     parser.add_argument("--db", type=Path, default=ROOT / "data" / "world.sqlite3")
     args = parser.parse_args()
+    ofm_home = Path(os.environ.get("OFM_HOME") or Path.home() / ".our-free-model").expanduser()
+    settings = args.settings or (ofm_home if args.standalone else home / "our-free-model") / "settings.json"
     try:
-        base, key = read_gateway(args.settings)
+        base, key = read_gateway(settings, standalone=args.standalone)
         models = models_at(base, key)
         if not models:
             raise ValueError("本机网关返回了空模型列表。请先在 DSH 确认有可用模型。")
@@ -82,13 +94,16 @@ def main() -> int:
         if selected not in models:
             raise ValueError("指定模型不在网关的当前列表中。")
     except FileNotFoundError:
-        print("未找到 Our Free Model 本机设置。可以通过 --settings 指定正确文件。", file=sys.stderr)
+        print("未找到 OFM 设置文件。可以通过 --settings 指定正确文件。", file=sys.stderr)
+        return 1
+    except PermissionError:
+        print("当前用户无权读取 OFM 设置或访问网关。请检查文件和运行用户权限。", file=sys.stderr)
         return 1
     except HTTPError as exc:
         print(f"本机网关拒绝模型列表请求（HTTP {exc.code}）。", file=sys.stderr)
         return 1
     except (URLError, TimeoutError, OSError):
-        print("未连接到 DSH 网关。请保持 DSH 运行并确认本机网关已开启。", file=sys.stderr)
+        print("未连接到 OFM 网关。请确认对应的 OFM 服务正在运行。", file=sys.stderr)
         return 1
     except (ValueError, TypeError, KeyError, AttributeError, EOFError) as exc:
         if type(exc) is ValueError and str(exc).startswith(("请", "仅", "本机", "网关", "模型", "编号", "指定")):
@@ -104,6 +119,19 @@ def main() -> int:
     env.update(PYTHONPATH=str(ROOT / "src"), PYTHONUTF8="1", HABITAT_HOST="127.0.0.1",
                HABITAT_AI_PROVIDER="dsh-sdk" if args.sdk else "dsh-ofm", HABITAT_AI_BASE_URL=base, HABITAT_AI_MODEL=selected,
                HABITAT_DSH_OFM_KEY=key)
+    if args.probe:
+        code = (
+            "from cyber_habitat.ai import ModelUnavailable, OpenAICompatibleModel\n"
+            "try:\n"
+            "    reply = OpenAICompatibleModel().complete(["
+            "{'role':'user','content':'Connectivity test. Reply with exactly MORI_OFM_OK.'}])\n"
+            "except ModelUnavailable as exc:\n"
+            "    raise SystemExit(f'OFM 模型探测失败：{exc}') from None\n"
+            "if 'MORI_OFM_OK' not in reply:\n"
+            "    raise SystemExit('OFM 有回复，但未返回预期的测试标记。')\n"
+            "print('OFM 模型探测通过。')"
+        )
+        return subprocess.call([sys.executable, "-u", "-c", code], cwd=ROOT, env=env)
     print(f"正在用 DSH 云端代理启动 Mori：{selected}", flush=True)
     return subprocess.call([sys.executable, "-u", "-m", "cyber_habitat", "--db", str(args.db), "serve"],
                            cwd=ROOT, env=env)

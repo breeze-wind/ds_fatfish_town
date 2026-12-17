@@ -8,6 +8,28 @@
 2. 如果普通 Mori 服务占着 8765，先关闭它的启动窗口，或者为这次启动另设空闲的 `HABITAT_PORT`。双击仓库中的 `Start-Mori-DSH.cmd`，从网关返回的名单选模型。可用 `Start-Mori-DSH.cmd --list-models` 只查模型，不启动 Mori；用 `--model` 指定完整模型 ID。
 3. 用现有浏览器页面或 Android 测试「你好」，再请 Mori 发送一个已放入手机附件目录的文件。退出 DSH 后网关也会停止。现有普通 Mori 启动器保持原来的模型配置。
 
+可以先运行以下命令验收模型。选择 `--list-models` 实际返回的免费模型 ID。探测只发送一条固定测试消息，不读聊天数据库或业务附件。
+
+~~~powershell
+python -X utf8 scripts/run_mori_ofm.py --list-models
+python -X utf8 scripts/run_mori_ofm.py --model our-free-model/kilo-auto/free --probe
+~~~
+
+带 `--probe` 验证网关实际生成回复。可加 `--sdk` 来测 DSH SDK 路线。
+
+## Linux ECS 独立 OFM
+
+在 ECS 可以运行 [OFM 独立服务](https://github.com/Ebony-Vinyl/dsh-our-free-model/blob/v3.1.2/packages/standalone/README.md)，Mori 从同一台服务器的回环地址请求模型。OFM 使用自己的设置文件与网关密钥，Android 继续连接 Mori 的 HTTPS。部署时用 `--no-lan` 关闭中继。
+
+在服务器上使用独立版的实际数据目录。模型名称和桌面插件可能不同，以网关清单为准。3.1.2 独立网关返回的是 `kilo-auto/free`：
+
+~~~bash
+python scripts/run_mori_ofm.py --standalone --settings /path/to/ofm/settings.json --list-models
+python scripts/run_mori_ofm.py --standalone --settings /path/to/ofm/settings.json --model kilo-auto/free --probe
+~~~
+
+容器里运行 Mori 时，保证它能访问同一回环网关，例如共享宿主网络并让 Mori 自己继续监听回环。免费模型由所选通道的上游提供，真实聊天切换前需确认对应的数据流向。
+
 ## 可选：由 DSH SDK 运行聊天
 
 网关开启后，双击 `Start-Mori-DSH-SDK.cmd`，或运行 `Start-Mori-DSH.cmd --sdk`。仍使用同一份模型列表和令牌；区别是 Mori 调用 [DSH 官方 SDK 线路协议](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/sdk/protocol/README.md)，由 DSH 生成这一轮回复，再经 Our Free Model 网关请求模型。

@@ -2,6 +2,14 @@
 
 > Update this file before ending every meaningful AI work unit. It is the short, current-state entry point for the next AI; keep durable product decisions in `README.md` and detailed evidence in `docs/`.
 
+## Work capabilities first and OFM on ECS
+
+- The user deferred group chat and prioritized chat-driven work. The README now schedules role/prompt creation and edits first, attachment work second, and scoped DSH project work third. The first acceptance workflow creates an editable role proposal, saves on approval and verifies restart and rollback.
+- `scripts/run_mori_ofm.py` supports `--standalone` and `--probe`. It reads the gateway credential directly from the selected local settings and uses a fixed synthetic message with no database access. Startup, model-list and permission errors have independent messages. See `docs/dsh-ofm.md`.
+- Isolated ECS test: OFM standalone 3.1.2 and Node 22.19.0 under `/opt/mori-ofm-test-312`. Transient systemd unit `mori-ofm-probe-312` runs as a dynamic low-privilege user with state in `/run/mori-ofm-probe-312`, LAN relay off and listener on IPv4 loopback at port 18900. This test setup does not auto-start after reboot. The initial `StateDirectory` attempt failed because OFM rejects symlinks in managed storage.
+- Actual results: healthy OFM endpoint, authenticated model list had 24 entries, and the Mori client received the expected marker from `kilo-auto/free`. A separate JSON-mode probe returned the expected synthetic role name and a non-empty prompt. Only generated test text was sent. Existing ECS phone chat still runs its DeepSeek configuration. Leave provider selection explicit because OFM uses different upstreams. The temporary desktop forward setting change was reverted after moving the test to ECS.
+- Local `python -m unittest discover -s tests -q` passed 34 tests. Standalone launcher checks verified valid settings, a disabled listener and rejection of a non-loopback plugin host. Next: implement role proposal lifecycle and accept/cancel tests. Before making OFM a persistent alternate phone route, confirm which real chat context may be sent to its upstream and configure non-symlink durable state.
+
 ## Android 0.1.5 one-tap voice
 
 - `VoiceChat.java` starts continuous turns from the main mic button. Its label follows recognition and playback. A separate stop control ends the current voice session, including while a text reply is pending. The options menu preserves one-shot recognition and explicit opt-in for network system speech.
