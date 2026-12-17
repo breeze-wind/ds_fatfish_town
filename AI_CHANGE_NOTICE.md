@@ -144,3 +144,11 @@ Documentation updates and ordinary additive work should still be listed in `AI_H
 - Added native voice controls and explicit local SDK route using existing shared model/status APIs. Mobile replies expose additive engine metadata. No DB schema change, vendor-account modification, or production deployment.
 - Validation: rebuilt and verified the signed debug APK and obtained a real local DSH→KoboldCpp→Qwen reply. Phone microphone and TTS remain unverified.
 - Commit: `Add Android voice turns and local DSH inference`.
+
+### 2026-12-17 — Android companion home and continuous voice
+
+- Previous source: Android chat from `bfae294` and voice controls from `357a55c`.
+- Changed files: `MainActivity.java`, `MobileChat.java`, and `VoiceChat.java` in the Android app. Added `PetPortrait.java`.
+- The mobile home prioritizes the portrait, chat history and voice. Existing notes, settings, attachments and update tools remain accessible. The authenticated mobile API is compatible with the previous release.
+- Validation: Gradle built 0.1.4, version code 5, and all 34 Python tests passed. Next maintainer should verify voice and upgrade on a physical Android phone.
+- Commit: `Build Mori companion home and continuous voice`.

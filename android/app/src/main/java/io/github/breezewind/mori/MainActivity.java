@@ -5,7 +5,6 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
-import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.CountDownTimer;
@@ -17,11 +16,10 @@ import android.view.View;
 import android.view.WindowInsets;
 import android.widget.Button;
 import android.widget.EditText;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 import androidx.core.content.FileProvider;
+import androidx.core.widget.NestedScrollView;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -43,7 +41,8 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         SharedPreferences notes = getSharedPreferences("mori-local", MODE_PRIVATE);
-        ScrollView scroll = new ScrollView(this);
+        NestedScrollView scroll = new NestedScrollView(this);
+        scroll.setFillViewport(true);
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(24), dp(36), dp(24), dp(24));
@@ -64,33 +63,38 @@ public final class MainActivity extends Activity {
         title.setTextSize(30);
         title.setTextColor(0xff2f2341);
         content.addView(title);
-        ImageView art = new ImageView(this);
-        try (InputStream stream = getAssets().open("mori.webp")) {
-            art.setImageDrawable(Drawable.createFromStream(stream, null));
-        } catch (IOException ignored) { }
-        art.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        art.setContentDescription("Mori，点一下打招呼");
-        content.addView(art, new LinearLayout.LayoutParams(-1, dp(250)));
-        art.setOnClickListener(view -> status.setText("嗨，我在。"));
+        PetPortrait portrait = new PetPortrait(this);
+        content.addView(portrait);
+        LinearLayout conversation = new LinearLayout(this);
+        conversation.setOrientation(LinearLayout.VERTICAL);
+        content.addView(conversation);
+
+        Button toolsButton = button(content, "备忘、文件和更新");
+        LinearLayout tools = new LinearLayout(this);
+        tools.setOrientation(LinearLayout.VERTICAL);
+        tools.setVisibility(View.GONE);
+        content.addView(tools);
+        toolsButton.setOnClickListener(view ->
+            tools.setVisibility(tools.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE));
 
         status = new TextView(this);
         status.setTextColor(0xff4e4266);
         status.setGravity(Gravity.CENTER);
-        status.setText("手机离线原型 · 版本 " + installed().versionName);
-        content.addView(status);
+        status.setText("Mori " + installed().versionName);
+        tools.addView(status);
 
         EditText note = new EditText(this);
         note.setHint("写一条备忘");
         note.setText(notes.getString("note", ""));
-        content.addView(note);
-        Button save = button(content, "保存到手机");
+        tools.addView(note);
+        Button save = button(tools, "保存到手机");
         save.setOnClickListener(view -> {
             boolean ok = notes.edit().putString("note", note.getText().toString()).commit();
             status.setText(ok ? "备忘已保存。" : "保存失败。");
         });
 
         if (BuildConfig.FOCUS_TIMER) {
-            Button focus = button(content, "开始 10 秒专注体验");
+            Button focus = button(tools, "开始 10 秒专注体验");
             focus.setOnClickListener(view -> {
                 focus.setEnabled(false);
                 timer = new CountDownTimer(10_000, 1_000) {
@@ -112,24 +116,21 @@ public final class MainActivity extends Activity {
             });
         }
 
-        importButton = button(content, "选择新版 APK");
+        importButton = button(tools, "选择新版 APK");
         importButton.setOnClickListener(view -> {
             Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT);
             picker.addCategory(Intent.CATEGORY_OPENABLE);
             picker.setType("*/*");
             startActivityForResult(picker, PICK_APK);
         });
-        retryButton = button(content, "继续安装已选版本");
+        retryButton = button(tools, "继续安装已选版本");
         retryButton.setVisibility(pending().isFile() ? View.VISIBLE : View.GONE);
         retryButton.setOnClickListener(view -> offerInstall());
-        LinearLayout conversation = new LinearLayout(this);
-        conversation.setOrientation(LinearLayout.VERTICAL);
-        content.addView(conversation);
         LinearLayout fileTools = new LinearLayout(this);
         fileTools.setOrientation(LinearLayout.VERTICAL);
-        content.addView(fileTools);
+        tools.addView(fileTools);
         attachments = new Attachments(this, fileTools);
-        chat = new MobileChat(this, conversation, attachments);
+        chat = new MobileChat(this, conversation, attachments, portrait);
     }
 
     @Override protected void onResume() {
@@ -156,7 +157,7 @@ public final class MainActivity extends Activity {
         super.onDestroy();
     }
 
-    private int dp(int size) {
+    int dp(int size) {
         return Math.round(size * getResources().getDisplayMetrics().density);
     }
 

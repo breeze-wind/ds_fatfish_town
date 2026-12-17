@@ -26,6 +26,8 @@ Mori's dialogue prompt and model parameters are tracked in [the dialogue design 
 
 **安卓语音和本地模型**：聊天新增即时转写与回复朗读；`Start-Mori-Local.cmd` 管理本机 KoboldCpp，并通过隔离 DSH SDK 生成回复。见 [语音与本机推理](docs/voice-local-model.md)。
 
+**Mori 0.1.4**：桌宠和聊天合并到首页。大肥鱼跟随倾听、思考和朗读切换姿态，手机可以先显示上次同步的最近聊天。勾选连续语音后可在回复朗读结束后接着说，也可以主动打断朗读。见 [安卓版操作与验收](android/README.md#014-桌宠首页和连续语音)。
+
 ## Quick start
 
 Requires Python 3.11+; the core uses only the standard library.

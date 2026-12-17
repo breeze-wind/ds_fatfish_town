@@ -2,6 +2,15 @@
 
 > Update this file before ending every meaningful AI work unit. It is the short, current-state entry point for the next AI; keep durable product decisions in `README.md` and detailed evidence in `docs/`.
 
+## Android 0.1.4 companion home
+
+- `MainActivity` puts the existing original Mori portrait and chat first, with notes, file tools and update controls in a collapsible panel. `PetPortrait` reacts to listening, waiting and reply playback with short position transitions. No new art assets.
+- `MobileChat` restores up to 30 text messages from private device storage before syncing with the configured HTTPS server. Server history and signed attachment URLs refresh over the existing API. The cache does not save attachment URLs. No API or database migration.
+- `VoiceChat` can rearm after the reply is read aloud with continuous mode enabled, the composer empty and the app foregrounded. Barge-in stops TTS before recording. Backgrounding disarms it, and failures leave the user in control of retrying.
+- Gradle `:app:assembleDebug` built `work/android-preview/Mori-0.1.4.apk` at version code 5 using JDK 17, SDK 35 and build tools 35.0.0. SHA-256 `ADB2BB730381EE722855D68A5CDFF9522F795E43693627CB6E58D57C9DFBC1EC`.
+- APK signature v2 verified with the same signing certificate as 0.1.3. The existing mobile ECS serves the new APK through a file-specific signed HTTPS link. The ECS copy passed the same SHA-256 check and required no backend restart. Generate a fresh signed link from the staged attachment if the test link expires.
+- `python -m unittest discover -s tests -q` passed all 34 with one socket ResourceWarning after temporarily allowing the suite to reach its loopback fixtures. ADB listed no phone. The next acceptance pass is to upgrade from 0.1.3, reopen to see cached history, speak two consecutive turns, interrupt playback and verify background stops audio. See `android/README.md`. Milestone commit subject: `Build Mori companion home and continuous voice`.
+
 ## Android voice and genuine local inference
 
 - Android `VoiceChat.java` adds tap-to-talk, live partial transcription, final-text delivery over the existing authenticated chat API, and reply TTS. It defaults to on-device recognition and a non-network Chinese voice when installed; online system voice requires the explicit checkbox. This is turn-based audio, not streaming speech synthesis or full-duplex audio. No audio is uploaded to Mori.
