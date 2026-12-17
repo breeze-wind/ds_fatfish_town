@@ -93,6 +93,7 @@ final class MobileChat {
             status.setText("请先说完，再发送。");
             return;
         }
+        boolean readReply = write && voice.takeVoiceTurn();
         final URI origin;
         final String secret = token.getText().toString().trim();
         final String draft = compose.getText().toString();
@@ -104,13 +105,15 @@ final class MobileChat {
                 || !secret.matches("[A-Za-z0-9._~-]{32,256}")) throw new IllegalArgumentException();
         } catch (IllegalArgumentException e) {
             status.setText("请填写 HTTPS 服务地址和有效连接令牌。");
+            if (readReply) voice.replyFailed();
             return;
         }
         if (write && (draft.trim().isEmpty() || draft.codePointCount(0, draft.length()) > 1000)) {
             status.setText("请输入 1 到 1000 字。");
+            if (readReply) voice.replyFailed();
             return;
         }
-        boolean readReply = write && voice.takeVoiceTurn();
+        if (!readReply) voice.endVoice();
         waitingForReply = write;
         updatePortrait();
         setBusy(true);
@@ -254,7 +257,7 @@ final class MobileChat {
     }
     void foreground(boolean visible) {
         foreground = visible;
-        if (!visible) voice.pause();
+        voice.foreground(visible);
         updatePortrait();
     }
     void close() { closed = true; voice.close(); network.shutdownNow(); }

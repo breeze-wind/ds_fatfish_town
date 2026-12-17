@@ -152,3 +152,10 @@ Documentation updates and ordinary additive work should still be listed in `AI_H
 - The mobile home prioritizes the portrait, chat history and voice. Existing notes, settings, attachments and update tools remain accessible. The authenticated mobile API is compatible with the previous release.
 - Validation: Gradle built 0.1.4, version code 5, and all 34 Python tests passed. Next maintainer should verify voice and upgrade on a physical Android phone.
 - Commit: `Build Mori companion home and continuous voice`.
+
+### 2026-12-17 — One-tap Android voice
+
+- Previous source: the voice and mobile chat implementation from `ff57b25`. Changed `VoiceChat.java` and `MobileChat.java`.
+- The primary mic button starts or advances a continuous session. A secondary menu provides one-shot voice and opt-in for network system speech. Ending voice does not discard a reply already requested. Backend contracts and connection preferences are compatible.
+- Gradle built and verified the matching signed APK. All 34 Python regressions passed. Next maintainer should verify first-use permissions, audio interruption, and background behavior on a phone.
+- Commit: `Simplify Android voice session controls`.

@@ -12,10 +12,11 @@ import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
 import android.widget.Button;
-import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.PopupMenu;
 import android.widget.TextView;
+import android.view.View;
 import java.util.ArrayList;
 import java.util.Locale;
 import java.util.Set;
@@ -27,8 +28,10 @@ final class VoiceChat {
     private final Runnable send;
     private final Runnable activityChanged;
     private final Button mic;
-    private final CheckBox systemVoice;
-    private final CheckBox continuous;
+    private enum Mode { OFF, CONTINUOUS, SINGLE }
+    private Mode mode = Mode.OFF;
+    private boolean systemVoice, finishing, visible = true, startWhenVisible;
+    private final Button options;
     private final TextView state;
     private final Button stop;
     private SpeechRecognizer recognizer;
@@ -42,34 +45,44 @@ final class VoiceChat {
         this.compose = compose;
         this.send = send;
         this.activityChanged = activityChanged;
-        continuous = new CheckBox(host);
-        continuous.setText("连续语音");
-        root.addView(continuous);
-        systemVoice = new CheckBox(host);
-        systemVoice.setText("允许系统语音服务联网");
-        root.addView(systemVoice);
         state = new TextView(host);
-        state.setText("点麦克风说话，识别完成会发送文字，并朗读大肥鱼的回复。");
+        state.setText("语音会在你和大肥鱼之间轮流进行。");
         root.addView(state);
+        LinearLayout controls = new LinearLayout(host);
+        root.addView(controls);
         mic = new Button(host);
-        mic.setText("🎙 说话");
-        root.addView(mic);
+        controls.addView(mic, new LinearLayout.LayoutParams(0, -2, 1));
+        options = new Button(host);
+        options.setText("语音选项");
+        controls.addView(options);
         stop = new Button(host);
-        stop.setText("停止朗读");
-        stop.setEnabled(false);
-        root.addView(stop);
+        stop.setText("结束语音");
+        controls.addView(stop);
+        refreshControls();
+        options.setOnClickListener(v -> {
+            PopupMenu menu = new PopupMenu(host, options);
+            menu.getMenu().add(0, 1, 0, "只说一句");
+            menu.getMenu().add(0, 2, 1, "允许系统语音服务联网").setCheckable(true).setChecked(systemVoice);
+            menu.setOnMenuItemClickListener(item -> {
+                if (item.getItemId() == 1) begin(Mode.SINGLE);
+                else systemVoice = !systemVoice;
+                return true;
+            });
+            menu.show();
+        });
         mic.setOnClickListener(v -> {
             if (listening) {
-                mic.setEnabled(false);
+                finishing = true;
+                refreshControls();
                 state.setText("正在完成识别…");
                 if (recognizer != null) recognizer.stopListening();
             } else {
-                start();
+                begin(Mode.CONTINUOUS);
             }
         });
         stop.setOnClickListener(v -> {
-            stopSpeaking();
-            state.setText("朗读已停止。点麦克风可以接着说。");
+            endVoice();
+            state.setText("语音已结束。");
         });
         tts = new TextToSpeech(host, status -> host.runOnUiThread(() -> {
             if (!closed) speakingReady = status == TextToSpeech.SUCCESS;
@@ -85,7 +98,23 @@ final class VoiceChat {
     void setBusy(boolean busy) {
         this.busy = busy;
         if (busy) stopSpeaking();
-        mic.setEnabled(!busy);
+        refreshControls();
+    }
+
+    private void refreshControls() {
+        boolean active = mode != Mode.OFF;
+        mic.setText(listening ? "说完了" : isSpeaking() ? "打断并接着说"
+            : active && busy ? "等待回复…" : "🎙 开始语音");
+        mic.setEnabled(!busy && !finishing && !requestedPermission);
+        options.setVisibility(active ? View.GONE : View.VISIBLE);
+        options.setEnabled(!busy);
+        stop.setVisibility(active ? View.VISIBLE : View.GONE);
+    }
+
+    private void begin(Mode requestedMode) {
+        if (closed || busy || !visible) return;
+        mode = requestedMode;
+        start();
     }
 
     boolean isListening() { return listening; }
@@ -98,20 +127,23 @@ final class VoiceChat {
     }
 
     private void start() {
-        if (closed || busy) return;
+        if (closed || busy || !visible || mode == Mode.OFF) return;
         if (host.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestedPermission = true;
+            refreshControls();
             host.requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, MICROPHONE_PERMISSION);
             return;
         }
         destroyRecognizer();
         stopSpeaking();
-        boolean onDevice = !systemVoice.isChecked() && Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(host);
-        if (!onDevice && !systemVoice.isChecked()) {
+        boolean onDevice = !systemVoice && Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(host);
+        if (!onDevice && !systemVoice) {
+            endVoice();
             state.setText("手机未提供本机语音识别。可安装离线语音组件，或自行允许系统语音联网。");
             return;
         }
         if (!onDevice && !SpeechRecognizer.isRecognitionAvailable(host)) {
+            endVoice();
             state.setText("此手机没有可用的系统语音识别服务，仍可打字。");
             return;
         }
@@ -121,7 +153,7 @@ final class VoiceChat {
             original = compose.getText().toString();
             listening = true;
             activityChanged.run();
-            mic.setText("说完了");
+            refreshControls();
             state.setText(onDevice ? "正在听 · 本机识别…" : "正在听 · 系统语音服务…");
             SpeechRecognizer active = recognizer;
             active.setRecognitionListener(new RecognitionListener() {
@@ -134,8 +166,7 @@ final class VoiceChat {
                 }
                 @Override public void onError(int error) {
                     if (recognizer != active || !listening) return;
-                    finishListening();
-                    compose.setText(original);
+                    endVoice();
                     state.setText("没听清或语音服务不可用，请重试。");
                 }
                 @Override public void onResults(Bundle result) {
@@ -143,12 +174,14 @@ final class VoiceChat {
                     finishListening();
                     String words = transcript(result);
                     if (words.isEmpty()) {
+                        endVoice();
                         compose.setText(original);
                         state.setText("没有识别到语音。");
                         return;
                     }
                     compose.setText(words);
                     if (busy) {
+                        endVoice();
                         state.setText("已识别，当前回复结束后可手动发送。");
                         return;
                     }
@@ -171,7 +204,7 @@ final class VoiceChat {
             intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, onDevice);
             active.startListening(intent);
         } catch (RuntimeException e) {
-            finishListening();
+            endVoice();
             state.setText("语音识别暂不可用，可以继续打字。");
         }
     }
@@ -179,8 +212,14 @@ final class VoiceChat {
     void permissionResult(boolean granted) {
         boolean shouldStart = requestedPermission;
         requestedPermission = false;
-        if (granted && shouldStart && !closed) start();
-        else if (!granted) state.setText("麦克风未授权，可以继续打字。");
+        if (granted && shouldStart && !closed) {
+            if (visible) start();
+            else startWhenVisible = true;
+        } else if (!granted) {
+            endVoice();
+            state.setText("麦克风未授权，可以继续打字。");
+        }
+        refreshControls();
     }
 
     private static String transcript(Bundle result) {
@@ -196,14 +235,16 @@ final class VoiceChat {
 
     private void finishListening() {
         listening = false;
-        mic.setText("🎙 说话");
-        mic.setEnabled(!busy);
+        finishing = false;
         destroyRecognizer();
+        refreshControls();
         activityChanged.run();
     }
 
     void speak(String reply) {
+        if (mode == Mode.OFF || !visible) return;
         if (closed || !speakingReady || tts == null || reply.trim().isEmpty()) {
+            endVoice();
             state.setText("文字回复已收到，当前没有可用的朗读服务。");
             return;
         }
@@ -217,9 +258,10 @@ final class VoiceChat {
                 }
             }
         }
-        if (systemVoice.isChecked() && tts.setLanguage(Locale.SIMPLIFIED_CHINESE) >= TextToSpeech.LANG_AVAILABLE) {
+        if (systemVoice && tts.setLanguage(Locale.SIMPLIFIED_CHINESE) >= TextToSpeech.LANG_AVAILABLE) {
             speakWithEngine(reply);
         } else {
+            endVoice();
             state.setText("文字回复已收到。可在手机安装本机中文语音包，启用后就能朗读。");
         }
     }
@@ -229,12 +271,12 @@ final class VoiceChat {
         utterance = id;
         if (tts.speak(reply, TextToSpeech.QUEUE_FLUSH, null, id) == TextToSpeech.SUCCESS) {
             state.setText("正在朗读大肥鱼的回复。");
-            stop.setEnabled(true);
-            mic.setText("打断并接着说");
         } else {
             utterance = null;
+            endVoice();
             state.setText("朗读未启动；可以直接阅读这条回复。");
         }
+        refreshControls();
         activityChanged.run();
     }
 
@@ -242,9 +284,10 @@ final class VoiceChat {
         host.runOnUiThread(() -> {
             if (closed || !id.equals(utterance)) return;
             clearSpeech();
-            if (completed && continuous.isChecked() && !busy && compose.length() == 0) {
+            if (completed && mode == Mode.CONTINUOUS && visible && !busy && compose.length() == 0) {
                 start();
             } else {
+                endVoice();
                 state.setText(completed ? "朗读结束。" : "朗读中断，可以继续打字或说话。");
             }
         });
@@ -252,8 +295,7 @@ final class VoiceChat {
 
     private void clearSpeech() {
         utterance = null;
-        stop.setEnabled(false);
-        if (!listening) mic.setText("🎙 说话");
+        refreshControls();
         activityChanged.run();
     }
 
@@ -264,22 +306,37 @@ final class VoiceChat {
     }
 
     void replyFailed() {
+        if (mode == Mode.OFF) return;
+        endVoice();
         state.setText("本轮没有收到回复。识别文字保留在输入框。");
     }
 
-    void pause() {
+    void endVoice() {
+        mode = Mode.OFF;
+        requestedPermission = false;
+        startWhenVisible = false;
         if (listening) {
             compose.setText(original);
             finishListening();
-            state.setText("录音已停止。");
         }
         stopSpeaking();
-        continuous.setChecked(false);
+        refreshControls();
+    }
+
+    void foreground(boolean visible) {
+        this.visible = visible;
+        if (visible && startWhenVisible) {
+            startWhenVisible = false;
+            start();
+        } else if (!visible && !requestedPermission && !startWhenVisible && mode != Mode.OFF) {
+            endVoice();
+            state.setText("语音已结束。");
+        }
     }
 
     void close() {
         closed = true;
-        pause();
+        endVoice();
         if (tts != null) tts.shutdown();
     }
 }
