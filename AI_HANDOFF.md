@@ -7,6 +7,7 @@
 - `VoiceChat.java` starts continuous turns from the main mic button. Its label follows recognition and playback. A separate stop control ends the current voice session, including while a text reply is pending. The options menu preserves one-shot recognition and explicit opt-in for network system speech.
 - `MobileChat.java` forwards foreground state and stops voice on invalid voice-originated requests. A response received after ending voice still appears in chat. No API, credential, or SQLite changes.
 - Gradle `:app:assembleDebug` built `work/android-preview/Mori-0.1.5.apk` with version code 6. APK Signature Scheme v2 passed and certificate matches 0.1.4. SHA-256 `997F4CC2F2FF5B93879A9986554E97A4E1F553D4D12C6820E7F4C0A477CB9547`.
+- Source commit `3ab17d6` is on `origin/main`. The APK is staged on the existing mobile ECS and passed a complete server-side HTTPS download and SHA-256 check. The chat backend was left running as deployed. The handoff deliberately omits the expiring signed download URL.
 - All 34 Python regression tests passed with a socket ResourceWarning. Native audio still needs a physical-device pass, including first-time mic permission, a single spoken turn, two continuous turns, interruption, and ending before an in-flight reply. Steps are in `android/README.md`. Milestone subject: `Simplify Android voice session controls`.
 
 ## Android 0.1.4 companion home
