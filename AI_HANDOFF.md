@@ -236,3 +236,7 @@ Append a new dated snapshot or replace the current snapshot after preserving ess
 - Remote state/deploy evidence:
 - Open blockers or user action:
 - Next concrete step:
+
+## 2026-12-17 · 4501b36 · mobile routing
+Codex extended the prior Mori backend (8a3a0cc) in src/cyber_habitat/ai.py, README.md, scripts/free_bridge.py, scripts/mori-free* and tests/test_free.py. Skip TRAE at user request. Kilo free first via private socket, DeepSeek fallback per call, offline separate. No APK protocol change.
+PYTHONPATH=src python -m unittest discover -s tests passed 38 tests (socket ResourceWarning). python scripts/run_mori_local.py --direct --probe passed on Windows. ECS mobile backend updated and restarted, root HTTP 200. Synthetic free reply 3.33s, simulated stall 6.01s then real DeepSeek success. Next agent should check handset latency and add route indicators. No handset test yet.

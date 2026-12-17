@@ -166,3 +166,7 @@ Documentation updates and ordinary additive work should still be listed in `AI_H
 - The desktop configuration and existing SDK flag still work through the same launcher. Standalone settings always resolve to IPv4 loopback. No mobile API or database change.
 - Validation: 34 existing Python tests passed, launcher config smoke checks passed, and the Mori model client received the expected synthetic marker through the isolated Linux ECS OFM service. Next owner should implement and verify the first role proposal workflow.
 - Commit: `Prioritize Mori work workflows and verify standalone OFM`.
+
+## 2026-12-17 · 4501b36 · mobile routing
+Codex extended the prior Mori backend (8a3a0cc) in src/cyber_habitat/ai.py, README.md, scripts/free_bridge.py, scripts/mori-free* and tests/test_free.py. Skip TRAE at user request. Kilo free first via private socket, DeepSeek fallback per call, offline separate. No APK protocol change.
+PYTHONPATH=src python -m unittest discover -s tests passed 38 tests (socket ResourceWarning). python scripts/run_mori_local.py --direct --probe passed on Windows. ECS mobile backend updated and restarted, root HTTP 200. Synthetic free reply 3.33s, simulated stall 6.01s then real DeepSeek success. Next agent should check handset latency and add route indicators. No handset test yet.
