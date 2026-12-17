@@ -243,3 +243,6 @@ PYTHONPATH=src python -m unittest discover -s tests passed 38 tests (socket Reso
 
 ## 76e57e8 mobile research
 Codex extended prior Mori service.py from 17a99db with research.py, tests/test_research.py and README instructions. Mobile chat accepts 论文简报：visual odometry, one in-memory job, reload to see result. No protocol change. python -m unittest discover -s tests passed 40 with a socket ResourceWarning. ECS temporary DB HTTP test downloaded 1452-byte DOCX with ten DOI URLs. Live backend deployed, homepage 200 and authenticated chat GET passed. No physical handset or summary quality verification. Next agent should persist pending jobs across backend restart and add Android progress polling.
+
+## 79dc1ba mobile development
+Codex extended prior 42a80ef service.py and research.py with development.py, README and tests/test_development.py. Authenticated chat can create Python artifacts, propose single replacements on five public modules and activate versioned text prompts. No generated code execution. python -m unittest discover -s tests passed 44 with socket ResourceWarning. ECS isolated model produced a 485 byte script, 472 byte patch changing rows to 5, and activated and used a temporary weekly skill. Live backend updated, help function and authenticated chat GET passed. Handset untested. Next agent should add isolated patch checks and task persistence.
