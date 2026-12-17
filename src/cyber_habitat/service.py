@@ -223,7 +223,8 @@ class HabitatRequestHandler(BaseHTTPRequestHandler):
                 self._error(HTTPStatus.BAD_REQUEST, "请输入 1 到 1000 字")
                 return
             try:
-                if not self.server.research.submit(self.server, message.strip()):
+                from .development import route
+                if not route(self.server, message.strip()) and not self.server.research.submit(self.server, message.strip()):
                     self.server.respond_to_resident(resident.id, message.strip(), mobile=True)
             except ValueError as exc:
                 self._error(HTTPStatus.BAD_REQUEST, str(exc))

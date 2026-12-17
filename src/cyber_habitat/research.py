@@ -47,7 +47,7 @@ class Research:
         if not match:
             return False
         if self.pending:
-            raise ValueError("已有简报在制作，请稍后再提交。")
+            raise ValueError("已有任务在执行，请稍后再提交。")
         if server.model.offline_only:
             raise ValueError("离线模式无法检索论文。")
         self.stage = "正在检索 Crossref"
@@ -71,19 +71,20 @@ class Research:
         document(temp, [topic, "Crossref 题录简报 · 未核读全文", summary,
                         *[f"[{i}] {ref}" for i, ref in enumerate(refs, 1)]])
         temp.replace(path)
-        return path, len(refs)
+        return path, f"整理好了，共 {len(refs)} 条论文题录。点下面的 Word 查看。"
 
     def poll(self, server):
         if not self.pending or not self.pending[1].done():
             return
         message, future = self.pending
         try:
-            path, count = future.result()
-            ident = next(k for k, (p, _) in server.mobile.catalog().items() if p == path)
-            ids = (ident,)
-            answer = f"整理好了，共 {count} 条论文题录。点下面的 Word 查看。"
+            path, answer = future.result()
+            ids = ()
+            if path is not None:
+                ident = next(k for k, (p, _) in server.mobile.catalog().items() if p == path)
+                ids = (ident,)
         except Exception:
-            answer = self.stage + "时未能完成。请稍后重试或换用英文关键词。"
+            answer = self.stage + "时未能完成。请缩小需求后重试。"
             ids = ()
         server.store.record_exchange(server.mobile.resident_id, message, answer, ids)
         self.pending = None
