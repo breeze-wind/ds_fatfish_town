@@ -59,6 +59,8 @@ class HabitatHTTPServer(HTTPServer):
         )
         self.model = OpenAICompatibleModel()
         self.onebot = OneBotBridge()
+        from .research import Research
+        self.research = Research()
         self.mobile = MobileFiles()
         try:
             super().__init__(address, HabitatRequestHandler)
@@ -116,8 +118,12 @@ class HabitatHTTPServer(HTTPServer):
                     answer = answer.rstrip() + "\n你点名的文件已附在下面。"
         return answer, self.store.record_exchange(resident_id, message, answer, identifiers)
 
+    def service_actions(self):
+        self.research.poll(self)
+
     def server_close(self) -> None:
         try:
+            self.research.pool.shutdown(wait=False)
             self.autonomy.close()
             super().server_close()
         finally:
@@ -217,13 +223,21 @@ class HabitatRequestHandler(BaseHTTPRequestHandler):
                 self._error(HTTPStatus.BAD_REQUEST, "请输入 1 到 1000 字")
                 return
             try:
-                self.server.respond_to_resident(resident.id, message.strip(), mobile=True)
+                if not self.server.research.submit(self.server, message.strip()):
+                    self.server.respond_to_resident(resident.id, message.strip(), mobile=True)
+            except ValueError as exc:
+                self._error(HTTPStatus.BAD_REQUEST, str(exc))
+                return
             except ModelUnavailable as exc:
                 self._error(HTTPStatus.BAD_GATEWAY, str(exc))
                 return
         messages = self.server.store.mobile_conversation(resident.id)
         for item in messages:
             item["attachments"] = mobile.cards(item.pop("attachment_ids"))
+        job = self.server.research
+        if job.pending:
+            messages.extend([{"role": "user", "content": job.pending[0], "attachments": []},
+                             {"role": "assistant", "content": job.stage + "，可以退出，稍后刷新聊天查看。", "attachments": []}])
         model = self.server.model
         self._send(HTTPStatus.OK, {"messages": messages, "engine": {
             "provider": getattr(model, "provider", "openai"),
