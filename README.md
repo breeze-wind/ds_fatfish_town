@@ -276,3 +276,9 @@ Linux 手机后端仅在挂载 /data/mori-free.sock 且配置 DeepSeek 官方接
 ## Android 0.3.5
 
 轻点顶部「大肥鱼」或打开设置里的「聊天外观」，选择月光紫、薄荷海、落日粉，可关闭星光、水面与消息动效。偏好保存在本机。首次使用点「先逛逛」再点「看看对话示例」可试读，动态面板提供示例任务。示例均为本地演示，不会提交任务。构建参数 moriVersionCode=15、moriVersionName=0.3.5。
+
+## Android 0.3.6
+
+麦克风 → 语音选项 → 试听内置中文声音。播放后本机用 Vosk 识别合成音频。测试麦克风和识别只显示结果，不会发送。正常语音回合将识别文本发给聊天服务，优先内置朗读，长回复最多读前 400 字。系统识别可能联网，仅在勾选后尝试。
+
+构建使用 moriVersionCode=16、moriVersionName=0.3.6。手机加 -PmoriArm64=true，模拟器使用通用包。在原有 work/asr 依赖之外，从 k2-fsa/sherpa-onnx 的 GitHub Releases 下载 v1.12.14 的 sherpa-onnx-1.12.14.aar 和 tts-models 的 vits-icefall-zh-aishell3.tar.bz2 到 work/asr 并在该目录解压模型。SHA256 依次为 5A629A899888CB2760E245D9D5340858B15591AEE7FA13644CF57199FF2829B9 和 AB468DB3A3308CDD861495E0DB2F25D79418A0C00639F74944C7CDF5DD8C6EC1。

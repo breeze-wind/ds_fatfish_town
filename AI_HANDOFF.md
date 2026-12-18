@@ -273,3 +273,6 @@ Codex updated the 9f7047d baseline in Cove.java, MainActivity.java and MobileCha
 
 ## 0.3.5 chat appearance
 Codex extended 87d111e in Cove.java, MobileChat.java, PetPortrait.java and README. Local themes, optional ambient and message motion, mood cues, bottom-aligned short chats, preserved scroll on background refresh, preview samples and task timeline. Debug 15 built and installed in MuMu. Verified sample chat, task panel, appearance dialog, persistence and return to home. Resolution restored. Uploaded APK with matching SHA256. Next check authenticated long history during polling and voice mood cues on device. No server logic changed.
+
+## 0.3.6 built-in voice
+Codex extended 41dfb12 VoiceChat, LocalSpeech, app/build.gradle and README, added LocalReader. Offline TTS, playback to ASR self-test and separate mic test. Universal build on MuMu played and recognized synthetic Mandarin with transcription errors. No live mic capture or authenticated call tested. ARM64 file verified and uploaded separately due to 128 MiB catalog cap. Next verify physical phone, audio routing, continuous turns and improve ASR. Keep binary dependencies outside Git.

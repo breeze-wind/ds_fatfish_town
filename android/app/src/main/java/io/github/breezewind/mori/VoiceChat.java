@@ -36,6 +36,14 @@ final class VoiceChat {
     private final Button stop;
     private SpeechRecognizer recognizer;
     private final LocalSpeech local;
+    private final LocalReader reader;
+    private boolean testOnly;
+    private final Runnable timeout=()->{
+        if(!isListening()) return;
+        endVoice();
+        stateMessage("识别超时，请再试一次。");
+    };
+    private void stateMessage(String message){state.setText(message);}
     private TextToSpeech tts;
     private boolean speakingReady, listening, busy, closed, requestedPermission, voiceTurn;
     private String utterance;
@@ -44,11 +52,14 @@ final class VoiceChat {
     VoiceChat(MainActivity host, LinearLayout root, EditText compose, Runnable send, Runnable activityChanged) {
         this.host = host;
         local = new LocalSpeech(host);
+        reader = new LocalReader(host);
         this.compose = compose;
         this.send = send;
         this.activityChanged = activityChanged;
         state = new TextView(host);
         state.setText("默认内置中文识别，音频留在手机，识别文字会发送。");
+        state.setTextColor(0xff25335e);
+        state.setPadding(host.dp(8),host.dp(10),host.dp(8),host.dp(6));
         root.addView(state);
         LinearLayout controls = new LinearLayout(host);
         root.addView(controls);
@@ -60,14 +71,35 @@ final class VoiceChat {
         stop = new Button(host);
         stop.setText("结束语音");
         controls.addView(stop);
+        for(Button b:new Button[]{mic,options,stop}){
+            android.graphics.drawable.GradientDrawable bg=new android.graphics.drawable.GradientDrawable();
+            bg.setColor(b==mic?0xff485eab:0xeeffffff);
+            bg.setCornerRadius(host.dp(24));
+            b.setBackground(bg);
+            b.setTextColor(b==mic?0xffffffff:0xff344679);
+            b.setTextSize(15);
+            b.setPadding(host.dp(14),0,host.dp(14),0);
+            if(b!=mic) ((LinearLayout.LayoutParams)b.getLayoutParams()).leftMargin=host.dp(8);
+        }
         refreshControls();
         options.setOnClickListener(v -> {
             PopupMenu menu = new PopupMenu(host, options);
             menu.getMenu().add(0, 1, 0, "只说一句");
             menu.getMenu().add(0, 2, 1, "允许系统语音服务联网").setCheckable(true).setChecked(systemVoice);
+            menu.getMenu().add(0,3,2,"试听内置中文声音");
+            menu.getMenu().add(0,4,3,"测试麦克风和识别（不发送）");
             menu.setOnMenuItemClickListener(item -> {
                 if (item.getItemId() == 1) begin(Mode.SINGLE);
-                else systemVoice = !systemVoice;
+                else if(item.getItemId()==3){
+                    mode=Mode.SINGLE;
+                    readLocal("你好，今天的天气怎么样？",true);
+                } else if(item.getItemId()==4){
+                    testOnly=true;
+                    begin(Mode.SINGLE);
+                } else {
+                    systemVoice=!systemVoice;
+                    state.setText(systemVoice?"优先系统识别，可能联网。无服务时使用内置识别。":"内置中文识别和朗读，录音留在本机。");
+                }
                 return true;
             });
             menu.show();
@@ -138,8 +170,10 @@ final class VoiceChat {
         }
         destroyRecognizer();
         stopSpeaking();
+        state.removeCallbacks(timeout);
+        state.postDelayed(timeout,45000);
         boolean onDevice = false;
-        if (!systemVoice || !SpeechRecognizer.isRecognitionAvailable(host)) {
+        if (testOnly || !systemVoice || !SpeechRecognizer.isRecognitionAvailable(host)) {
             localStart();
             return;
         }
@@ -162,7 +196,13 @@ final class VoiceChat {
                 }
                 @Override public void onError(int error) {
                     if (recognizer != active || !listening) return;
+                    compose.setText(original);
                     finishListening();
+                    if(error==SpeechRecognizer.ERROR_NO_MATCH || error==SpeechRecognizer.ERROR_SPEECH_TIMEOUT){
+                        endVoice();
+                        state.setText("没有听清，请重新开始语音。");
+                        return;
+                    }
                     localStart();
                 }
                 @Override public void onResults(Bundle result) {
@@ -206,6 +246,8 @@ final class VoiceChat {
     }
 
     private void localStart() {
+        state.removeCallbacks(timeout);
+        state.postDelayed(timeout,45000);
         original = compose.getText().toString();
         listening = true;
         finishing = true;
@@ -215,9 +257,14 @@ final class VoiceChat {
         local.start(() -> {
             finishing = false;
             refreshControls();
-            state.setText("正在听 · 内置中文识别");
+            state.setText(testOnly?"麦克风测试 · 请说一句中文，不会发送":systemVoice?"系统识别不可用，已切换内置识别 · 请重新说":"正在听 · 内置中文识别");
         }, (words,error) -> {
             finishListening();
+            if(testOnly){
+                endVoice();
+                state.setText(!error.isEmpty()?error:words.isEmpty()?"没有听清，请检查麦克风。":"识别成功（未发送） · "+words);
+                return;
+            }
             if (words.isEmpty() || busy) {
                 endVoice();
                 state.setText(error.isEmpty() ? "未识别到语音，请再试一次。" : error);
@@ -256,6 +303,7 @@ final class VoiceChat {
     }
 
     private void finishListening() {
+        state.removeCallbacks(timeout);
         local.cancel();
         listening = false;
         finishing = false;
@@ -264,7 +312,39 @@ final class VoiceChat {
         activityChanged.run();
     }
 
+    private void readLocal(String text,boolean demo){
+        String id="local-"+System.nanoTime();
+        utterance=id;
+        state.setText("正在准备内置中文声音…");
+        refreshControls();
+        activityChanged.run();
+        reader.read(text,()->state.setText("正在朗读 · 本机中文声音"),
+            audio->{
+                if(!demo){finishSpeech(id,true);return;}
+                state.setText("播放完成，正在用试听音频自检识别…");
+                local.check(audio.getSamples(),audio.getSampleRate(),(words,error)->{
+                    if(!id.equals(utterance)) return;
+                    endVoice();
+                    state.setText(!error.isEmpty()?error:words.isEmpty()?"播放完成，未识别出试听音频。":
+                        "播放完成 · 本机识别结果「"+words+"」");
+                });
+            },()->{
+                if(!id.equals(utterance)) return;
+                clearSpeech();
+                if(demo){
+                    endVoice();
+                    state.setText("内置声音启动失败，请检查媒体播放设备。");
+                }else speakSystem(text);
+            });
+    }
+
     void speak(String reply) {
+        if(mode==Mode.OFF || closed || !visible) return;
+        String text=reply.replaceAll("(?s)```.*?```"," 代码请看屏幕。 ").replaceAll("https?://\\S+","链接");
+        if(text.length()>400) text=text.substring(0,400)+"。其余内容请看屏幕。";
+        readLocal(text,false);
+    }
+    private void speakSystem(String reply) {
         if (mode == Mode.OFF || !visible) return;
         if (closed || !speakingReady || tts == null || reply.trim().isEmpty()) {
             endVoice();
@@ -325,7 +405,8 @@ final class VoiceChat {
     private void stopSpeaking() {
         if (utterance == null) return;
         clearSpeech();
-        tts.stop();
+        reader.stop();
+        if(tts!=null) tts.stop();
     }
 
     void replyFailed() {
@@ -335,6 +416,7 @@ final class VoiceChat {
     }
 
     void endVoice() {
+        testOnly=false;
         mode = Mode.OFF;
         requestedPermission = false;
         startWhenVisible = false;
@@ -360,6 +442,7 @@ final class VoiceChat {
     void close() {
         closed = true;
         endVoice();
+        reader.close();
         local.close();
         if (tts != null) tts.shutdown();
     }

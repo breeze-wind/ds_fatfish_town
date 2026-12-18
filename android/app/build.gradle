@@ -10,6 +10,9 @@ android {
         buildConfigField 'String', 'MORI_ORIGIN', groovy.json.JsonOutput.toJson(providers.gradleProperty('moriOrigin').orElse('').get())
         applicationId 'io.github.breezewind.mori'
         minSdk 28
+        if (providers.gradleProperty('moriArm64').orElse('false').get() == 'true') {
+            ndk { abiFilters 'arm64-v8a' }
+        }
         targetSdk 35
         versionCode providers.gradleProperty('moriVersionCode').orElse('1').get().toInteger()
         versionName providers.gradleProperty('moriVersionName').orElse('0.1.0').get()
@@ -18,14 +21,25 @@ android {
     sourceSets.main.assets.srcDir(layout.buildDirectory.dir('moriAssets'))
 }
 
-tasks.register('copyMoriArt', Copy) {
+tasks.register('copyMoriArt', Sync) {
     from rootProject.file('../src/cyber_habitat/mori.webp')
     from(rootProject.file('../work/asr/vosk-model-small-cn-0.22')) { into 'vosk-model-small-cn-0.22' }
+    from(rootProject.file('../work/asr/vits-icefall-zh-aishell3')) {
+        include 'model.onnx','tokens.txt','lexicon.txt','phone.fst','date.fst','number.fst'
+        into 'mori-tts'
+    }
+    doFirst {
+        ['vosk-model-small-cn-0.22/am/final.mdl','vits-icefall-zh-aishell3/model.onnx',
+         'vits-icefall-zh-aishell3/lexicon.txt','vits-icefall-zh-aishell3/tokens.txt'].each { path ->
+            if (!rootProject.file("../work/asr/$path").isFile()) throw new GradleException("Missing speech asset: $path")
+        }
+    }
     into layout.buildDirectory.dir('moriAssets')
 }
 tasks.named('preBuild').configure { dependsOn 'copyMoriArt' }
 
 dependencies {
+    implementation files('../../work/asr/sherpa-onnx-1.12.14.aar')
     implementation files('../../work/asr/vosk-android-0.3.47.aar','../../work/asr/jna-5.13.0.aar')
     implementation 'androidx.core:core:1.13.1'
 }

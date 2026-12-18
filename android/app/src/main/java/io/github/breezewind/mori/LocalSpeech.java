@@ -35,19 +35,44 @@ final class LocalSpeech {
         }
     }
 
+    private void loadModel() throws Exception {
+        if(model!=null) return;
+        File dir=new File(host.getNoBackupFilesDir(),"cn-022");
+        File marker=new File(dir,"ready");
+        if(!marker.exists()){
+            unpack("vosk-model-small-cn-0.22",dir);
+            marker.createNewFile();
+        }
+        model=new Model(dir.getAbsolutePath());
+    }
+
+    // Send generated speech through the same model without opening the microphone.
+    void check(float[] audio,int rate,Callback callback){
+        int turn=++generation;
+        loader.execute(()->{
+            try{
+                loadModel();
+                short[] pcm=new short[(int)(audio.length*16000L/rate)];
+                for(int i=0;i<pcm.length;i++){
+                    float v=audio[(int)(i*(long)rate/16000)];
+                    pcm[i]=(short)(32767*Math.max(-1,Math.min(1,v)));
+                }
+                try(Recognizer test=new Recognizer(model,16000f)){
+                    test.acceptWaveForm(pcm,pcm.length);
+                    String words=new JSONObject(test.getFinalResult()).optString("text").replace(" ","");
+                    host.runOnUiThread(()->{if(turn==generation) callback.done(words,"");});
+                }
+            }catch(Exception | LinkageError ex){
+                host.runOnUiThread(()->{if(turn==generation) callback.done("","内置识别加载失败，请检查剩余空间。");});
+            }
+        });
+    }
+
     void start(Runnable ready, Callback callback) {
         int turn = ++generation;
         loader.execute(() -> {
             try {
-                if (model == null) {
-                    File dir = new File(host.getNoBackupFilesDir(),"cn-022");
-                    File marker = new File(dir,"ready");
-                    if (!marker.exists()) {
-                        unpack("vosk-model-small-cn-0.22",dir);
-                        marker.createNewFile();
-                    }
-                    model = new Model(dir.getAbsolutePath());
-                }
+                loadModel();
                 host.runOnUiThread(() -> {
                     if (turn != generation) return;
                     try {
