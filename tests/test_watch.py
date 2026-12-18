@@ -27,6 +27,12 @@ class Watch(unittest.TestCase):
         self.assertFalse(self.current(620)["active"])
         self.assertEqual(self.current(620)["changed"],615)
 
+    def test_timeline(self):
+        job=run(self.root,"claim",now=3)
+        run(self.root,"done","code",job["ticket"],10)
+        self.assertEqual(self.current(11)["events"], [
+            {"at":10,"state":"待审批"}, {"at":3,"state":"开发中"}, {"at":1,"state":"排队"}])
+
     def test_stop(self):
         run(self.root,"phone","持续监控")
         run(self.root,"phone","停止监控 1")

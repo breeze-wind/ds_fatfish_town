@@ -543,15 +543,46 @@ final class MobileChat {
             String id=job.optString("id");
             boolean active=job.optBoolean("active");
             String state=job.optString("state");
-            String changed=job.optLong("changed")>0?"  ·  "+android.text.format.DateFormat.format("MM/dd HH:mm",job.optLong("changed")*1000):"";
-            TextView card=caption("#"+id+"   "+state+changed+"\n"+job.optString("title")+"\n"+job.optString("detail"));
-            card.setLineSpacing(host.dp(3),1);
-            details.addView(card);
+            LinearLayout card=new LinearLayout(host);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setBackground(shape(0xffffffff,18));
+            int pad=host.dp(12);
+            card.setPadding(pad,pad,pad,pad);
+            LinearLayout.LayoutParams layout=new LinearLayout.LayoutParams(-1,-2);
+            layout.topMargin=pad;
+            details.addView(card,layout);
+            String who=state.equals("待审批")?"等你验收":state.equals("失败")?"请检查原因":
+                state.matches("排队|开发中")?"等电脑回报":"已结束";
+            TextView label=caption("#"+id+"   "+who+(active?"   ·   持续监控中":""));
+            label.setTextColor(state.matches("待审批|失败")?0xffa34b16:0xff326699);
+            card.addView(label);
+            TextView title=text(job.optString("title"));
+            title.setTextSize(17);
+            title.setTextColor(0xff213465);
+            title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            card.addView(title);
+            card.addView(caption(state+" · "+job.optString("detail")));
+            JSONArray events=job.optJSONArray("events");
+            if(events!=null && events.length()>0){
+                StringBuilder history=new StringBuilder();
+                for(int k=0;k<events.length();k++){
+                    JSONObject event=events.optJSONObject(k);
+                    if(event==null) continue;
+                    history.append(k==0?"●   ":"\n○   ")
+                        .append(android.text.format.DateFormat.format("MM/dd HH:mm:ss",event.optLong("at")*1000))
+                        .append("    ").append(event.optString("state"));
+                }
+                TextView lines=caption(history.toString());
+                lines.setLineSpacing(host.dp(4),1);
+                card.addView(lines);
+            } else if(job.optLong("changed")>0){
+                card.addView(caption("最近更新  "+android.text.format.DateFormat.format("MM/dd HH:mm",job.optLong("changed")*1000)));
+            }
             if(state.matches("排队|开发中|待审批")){
                 Button toggle=button(active?"停止监控 · 保留任务":"持续监控这项任务");
                 if(!active) primary(toggle);
                 toggle.setOnClickListener(v->{ panel.dismiss();direct((active?"停止监控 ":"持续监控 ")+id); });
-                details.addView(toggle);
+                card.addView(toggle);
             }
         }
         details.addView(caption("服务器记录任务变化。待审批时等你决定，交付、取消或失败后结束监控。"));

@@ -52,7 +52,9 @@ def snapshot(db, now):
             detail = "领取超时，等待电脑重新领取。"
         elif state=="排队" and (age is None or age>90):
             detail = "近期没有节点签到，电脑可能离线或忙碌。"
-        items.append(dict(id=row["id"],title=row["task"][:60],state=state,active=bool(row["active"]),
+        events = [dict(at=int(e["at"]), state=e["state"]) for e in db.execute(
+            "SELECT at,state FROM log WHERE job=? ORDER BY rowid DESC LIMIT 5", (row["id"],))]
+        items.append(dict(events=events,id=row["id"],title=row["task"][:60],state=state,active=bool(row["active"]),
                           detail=detail,changed=int(row["changed"] or 0)))
     return dict(age=age,items=items)
 
@@ -68,6 +70,7 @@ def run(root, op, text="", ticket="", now=None):
         db.execute("BEGIN IMMEDIATE")
         db.execute("CREATE TABLE IF NOT EXISTS heartbeat(last REAL)")
         db.execute("CREATE TABLE IF NOT EXISTS watch(job INTEGER PRIMARY KEY,active INTEGER,changed REAL)")
+        db.execute("CREATE INDEX IF NOT EXISTS log_by_job ON log(job)")
         db.execute("""CREATE TRIGGER IF NOT EXISTS watch_event AFTER INSERT ON log
             BEGIN UPDATE watch SET changed=NEW.at,
               active=CASE WHEN NEW.state IN ('失败','已交付','已取消') THEN 0 ELSE 1 END
