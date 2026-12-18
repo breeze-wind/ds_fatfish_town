@@ -270,3 +270,6 @@ Codex extended 9631e1b MobileChat.java, node.py and tests/test_watch.py. Show re
 
 ## Android 0.3.4
 Codex updated the 9f7047d baseline in Cove.java, MainActivity.java and MobileChat.java. New dusk sky, compact tracking control, composer, message bubbles and system bar colors. Debug 14 built and installed over 13. Checked MuMu landscape and portrait preview and restored resolution. APK uploaded with matching SHA256. Next verify authenticated messages, files, large fonts and keyboard on a physical phone.
+
+## 0.3.5 chat appearance
+Codex extended 87d111e in Cove.java, MobileChat.java, PetPortrait.java and README. Local themes, optional ambient and message motion, mood cues, bottom-aligned short chats, preserved scroll on background refresh, preview samples and task timeline. Debug 15 built and installed in MuMu. Verified sample chat, task panel, appearance dialog, persistence and return to home. Resolution restored. Uploaded APK with matching SHA256. Next check authenticated long history during polling and voice mood cues on device. No server logic changed.

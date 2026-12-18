@@ -60,15 +60,33 @@ final class PetPortrait extends LinearLayout {
         });
     }
 
+    Drawable thumbnail(){
+        Drawable d=portrait.getDrawable();
+        return d==null || d.getConstantState()==null?null:d.getConstantState().newDrawable(getResources());
+    }
+    private boolean motionEnabled=true;
+    void motionEnabled(boolean enabled){
+        motionEnabled=enabled;
+        if(!enabled){
+            if(motion!=null) motion.cancel();
+            portrait.setTranslationY(0);
+        }
+    }
     void show(Mood next) {
         if (next == mood) return;
         mood = next;
         status.setText(next.label);
+        portrait.setContentDescription("大肥鱼 · "+next.label);
+        portrait.setRotation(next==Mood.THINKING?-7:next==Mood.LISTENING?6:0);
+        ((GradientDrawable)getBackground()).setColors(new int[]{
+            next==Mood.LISTENING?0xff83e5dc:next==Mood.THINKING?0xffc1acff:
+            next==Mood.SPEAKING?0xffffbfa4:0xffdae6ff,0xffecf7fa});
         animatePortrait(next.lift * getResources().getDisplayMetrics().density, next == Mood.SPEAKING);
     }
 
     private void animatePortrait(float lift, boolean returnToRest) {
         if (motion != null) motion.cancel();
+        if(!motionEnabled) return;
         motion = returnToRest
             ? ObjectAnimator.ofFloat(portrait, "translationY", portrait.getTranslationY(), lift, 0f)
             : ObjectAnimator.ofFloat(portrait, "translationY", portrait.getTranslationY(), lift);

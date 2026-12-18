@@ -7,7 +7,25 @@ import android.graphics.drawable.Drawable;
 final class Cove extends Drawable {
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float dp;
-    private boolean compact;
+    private boolean compact, moving;
+    private int theme;
+    private final Runnable frame=this::invalidateSelf;
+    static final int[][] SKY={
+        {0xff302d68,0xff646bc1,0xffbb9ae3,0xffffc8bd},
+        {0xff12385b,0xff227595,0xff7cd9ce,0xffffefcb},
+        {0xff552e59,0xffa45988,0xffffa797,0xffffe8b1}
+    };
+    static final int[][] SEA={
+        {0xff777ac9,0xffacbdfa,0xffd6e6ff,0xffeeeefe},
+        {0xff479cac,0xffa4dad9,0xffd8f4f1,0xffeffafa},
+        {0xffbb779f,0xfff1b9c0,0xffffe1dc,0xfffff3ed}
+    };
+    void style(int index,boolean animate) {
+        theme=index;
+        moving=animate && android.animation.ValueAnimator.areAnimatorsEnabled();
+        unscheduleSelf(frame);
+        invalidateSelf();
+    }
     Cove(float density) { dp=density; }
     void compact(boolean value) { compact=value; invalidateSelf(); }
     private void line(Canvas c,int color,float width,float x,float y,float x2,float y2){
@@ -34,12 +52,14 @@ final class Cove extends Drawable {
         float w=getBounds().width()/dp, h=getBounds().height()/dp;
         float horizon=Math.min(compact?210:328,h*(compact?.38f:.46f));
         c.save(); c.scale(dp,dp);
-        p.setShader(new LinearGradient(0,0,0,horizon,new int[]{0xff302d68,0xff646bc1,0xffbb9ae3,0xffffc8bd},null,Shader.TileMode.CLAMP));
+        p.setShader(new LinearGradient(0,0,0,horizon,SKY[theme],null,Shader.TileMode.CLAMP));
         c.drawRect(0,0,w,horizon+1,p); p.setShader(null);
+        long now=android.os.SystemClock.uptimeMillis();
+        double phase=moving ? (now%7200)*Math.PI/3600 : 0;
         java.util.Random sky=new java.util.Random(41);
         for(int i=0;i<w*.35f;i++){
             float x=sky.nextFloat()*w, y=sky.nextFloat()*horizon;
-            p.setColor(0xaaffffff);
+            p.setColor(0x00ffffff | ((int)(158+92*Math.sin(phase*2+i*1.7))<<24));
             c.drawCircle(x,y,.4f+sky.nextFloat(),p);
             if(i%12==0){
                 line(c,0xeeffffff,1,x-3,y,x+3,y);
@@ -61,9 +81,9 @@ final class Cove extends Drawable {
         cloud(c,w*.98f,horizon-38,.45f);
         float k=Math.min(w/350f,1.8f);
         hill(c,0xffc2bde1,0,horizon,k*.96f); hill(c,0xffc6bddc,w,horizon,-k*.73f);
-        hill(c,0xff6567aa,0,horizon,k*.62f); hill(c,0xff535193,w,horizon,-k*.49f);
+        hill(c,SKY[theme][1],0,horizon,k*.62f); hill(c,SKY[theme][0],w,horizon,-k*.49f);
         p.setShader(new LinearGradient(0,horizon,0,horizon+(compact?190:315),
-            new int[]{0xff777ac9,0xffacbdfa,0xffd6e6ff,0xffeeeefe},null,Shader.TileMode.CLAMP));
+            SEA[theme],null,Shader.TileMode.CLAMP));
         c.drawRect(0,horizon,w,h,p);p.setShader(null);
         java.util.Random r=new java.util.Random(77);
         for(int i=0;i<w*.72f;i++){
@@ -72,7 +92,8 @@ final class Cove extends Drawable {
         }
         for(int i=0;i<25;i++){
             float x=sun+(r.nextFloat()-.5f)*(66-i),y=horizon+2+i*2;
-            line(c,0xaffff4cb,1.6f,x-7,y,x+8,y);
+            float glint=(float)Math.sin(phase*2+i)*4;
+            line(c,0xaffff4cb,1.6f,x-7+glint,y,x+8+glint,y);
         }
         c.save(); c.translate(w*.13f,horizon+34); c.scale(.72f,.72f);
         Path tail=new Path(); tail.moveTo(-6,0);tail.quadTo(-4,-24,-22,-25);
@@ -81,6 +102,10 @@ final class Cove extends Drawable {
         tail.quadTo(5,-25,6,0);tail.close();p.setColor(0xff566eaa);c.drawPath(tail,p);
         for(int i=0;i<4;i++)line(c,0xccffffff,2,-26+i*4,i*3,26-i*4,i*3);
         c.restore();c.restore();
+        if(moving){
+            unscheduleSelf(frame);
+            scheduleSelf(frame,now+(compact?180:100));
+        }
     }
     @Override public void setAlpha(int alpha){p.setAlpha(alpha);}
     @Override public void setColorFilter(ColorFilter filter){p.setColorFilter(filter);}

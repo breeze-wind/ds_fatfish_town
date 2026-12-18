@@ -56,6 +56,9 @@ final class MobileChat {
         this.attachments = attachments;
         this.portrait = portrait;
         settings = host.getSharedPreferences("mori-mobile-connection", MainActivity.MODE_PRIVATE);
+        theme=settings.getInt("theme",0);
+        motion=settings.getBoolean("motion",true);
+        style();
         LinearLayout bar = new LinearLayout(host);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setBackground(glass(25));
@@ -82,6 +85,8 @@ final class MobileChat {
         refresh.setContentDescription("刷新或停止等待");
         icon(refresh,0);
         refresh.setTextSize(21);
+        heading.setOnClickListener(v->appearance());
+        heading.setContentDescription("大肥鱼，切换聊天外观");
         bar.addView(refresh);
         bar.addView(options);
         refresh.setOnClickListener(v -> { if (loading) { generation++; finishRequest(); voiceOff(); status.setText("已停止等待 · 刷新查结果"); } else if (sendReady()) request(false); });
@@ -141,7 +146,8 @@ final class MobileChat {
             request(false);
         });
         options.setOnClickListener(v -> new android.app.AlertDialog.Builder(host)
-            .setTitle("设置").setItems(new String[]{"服务器与令牌","备忘、文件与版本更新"}, (dialog, index) -> {
+            .setTitle("设置").setItems(new String[]{"服务器与令牌","备忘、文件与版本更新","聊天外观"}, (dialog, index) -> {
+                if(index==2){appearance();return;}
                 if (index == 0) {
                     if (loading) { generation++; finishRequest(); }
                     voiceOff();
@@ -224,6 +230,34 @@ final class MobileChat {
         }
     }
 
+    private int theme;
+    private boolean motion;
+    private String lastMessage;
+    private final java.util.WeakHashMap<GradientDrawable,Boolean> accents=new java.util.WeakHashMap<>();
+    private static final int[][] COLORS={
+        {0xff485ec8,0xff7242bd},{0xff176686,0xff097365},{0xff973f71,0xffb94445}
+    };
+    private void style(){
+        cove.style(theme,motion && foreground);
+        portrait.motionEnabled(motion);
+        host.getWindow().setStatusBarColor(Cove.SKY[theme][0]);
+        host.getWindow().setNavigationBarColor(Cove.SEA[theme][3]);
+        for(GradientDrawable d:accents.keySet()) d.setColors(COLORS[theme]);
+    }
+    private void appearance(){
+        android.widget.CheckBox animation=new android.widget.CheckBox(host);
+        animation.setText("星光、水面与消息动效");
+        animation.setChecked(motion);
+        new android.app.AlertDialog.Builder(host).setTitle("聊天外观")
+            .setSingleChoiceItems(new String[]{"月光紫","薄荷海","落日粉"},theme,null)
+            .setView(animation).setNegativeButton("取消",null)
+            .setPositiveButton("应用",(dialog,which)->{
+                theme=((android.app.AlertDialog)dialog).getListView().getCheckedItemPosition();
+                motion=animation.isChecked();
+                settings.edit().putInt("theme",theme).putBoolean("motion",motion).apply();
+                style();
+            }).show();
+    }
     private boolean previewing;
     private void preview() {
         previewing = true;
@@ -379,8 +413,13 @@ final class MobileChat {
     }
 
     private void render(URI origin, JSONArray messages) {
+        int oldY=history.getScrollY();
+        boolean reading=oldY+history.getHeight()+host.dp(48)<thread.getHeight();
+        boolean keepPosition=reading && !waitingForReply && !previewing && lastMessage!=null;
         cove.compact(messages.length()>0);
+        thread.setGravity(messages.length()>0?Gravity.BOTTOM:Gravity.TOP);
         thread.removeAllViews();
+        if(messages.length()==0) lastMessage="";
         if (messages.length()==0) welcome();
         for (int i = 0; i < messages.length(); i++) {
             JSONObject entry = messages.optJSONObject(i);
@@ -403,7 +442,30 @@ final class MobileChat {
             placement.gravity = user ? Gravity.END : Gravity.START;
             placement.setMargins(host.dp(4), host.dp(4), host.dp(4), host.dp(4));
             label.setLineSpacing(host.dp(3),1);
-            thread.addView(label, placement);
+            if(user){
+                thread.addView(label,placement);
+            }else{
+                LinearLayout reply=new LinearLayout(host);
+                reply.setGravity(Gravity.BOTTOM);
+                android.widget.ImageView face=new android.widget.ImageView(host);
+                face.setImageDrawable(portrait.thumbnail());
+                face.setBackground(glass(20));
+                face.setPadding(2,2,2,2);
+                reply.addView(face,new LinearLayout.LayoutParams(host.dp(35),host.dp(35)));
+                LinearLayout.LayoutParams body=new LinearLayout.LayoutParams(-2,-2);
+                body.leftMargin=host.dp(7);
+                reply.addView(label,body);
+                thread.addView(reply,placement);
+            }
+            if(i==messages.length()-1){
+                String key=entry.optString("role")+"|"+label.getText();
+                if(motion && foreground && lastMessage!=null && !lastMessage.equals(key)){
+                    label.setAlpha(0);
+                    label.setTranslationY(host.dp(10));
+                    label.animate().alpha(1).translationY(0).setDuration(220).start();
+                }
+                lastMessage=key;
+            }
             if (!user && origin != null) taskActions(entry.optString("content"));
             JSONArray files = entry.optJSONArray("attachments");
             if (origin == null || user || files == null) continue;
@@ -422,7 +484,7 @@ final class MobileChat {
                 } catch (IllegalArgumentException ignored) { }
             }
         }
-        history.post(() -> history.scrollTo(0, messages.length()==0 ? 0 : thread.getHeight()));
+        history.post(() -> history.scrollTo(0, messages.length()==0 ? 0 : keepPosition ? oldY : thread.getHeight()));
     }
 
     private void setBusy(boolean busy) {
@@ -441,6 +503,7 @@ final class MobileChat {
     }
     void foreground(boolean visible) {
         foreground = visible;
+        style();
         voice.foreground(visible);
         if (visible && !previewing && chat.getVisibility()==View.VISIBLE && !loading) {
             history.removeCallbacks(checkTask);
@@ -543,10 +606,21 @@ final class MobileChat {
         String stage=activityData.optString("stage");
         boolean admin=activityData.optBoolean("owner");
         long age=activityData.optLong("age",-1);
-        details.addView(caption(previewing?"预览模式 · 连接后显示真实进度":!stage.isEmpty()?stage:
+        details.addView(caption(previewing?"示例任务 · 未连接服务器":!stage.isEmpty()?stage:
             !admin?"聊天已就绪。电脑监控需要开发令牌。":age<0?"等待电脑节点签到":
             "电脑上次签到  ·  "+(age<60?age+" 秒前":age/60+" 分钟前")+(age>90?"，可能忙碌或离线":"")));
         JSONArray items=activityData.optJSONArray("items");
+        if(previewing){
+            long now=System.currentTimeMillis()/1000;
+            try {
+                JSONArray events=new JSONArray();
+                for(int k=0;k<3;k++) events.put(new JSONObject().put("at",now-60*(k+1))
+                    .put("state",new String[]{"待审批","开发中","排队"}[k]));
+                items=new JSONArray().put(new JSONObject().put("title","整理本周的实验记录")
+                    .put("id",1).put("state","待审批").put("active",true)
+                    .put("detail","报告已整理好，等你检查。").put("events",events));
+            } catch(org.json.JSONException ignored){}
+        }
         if(items==null || items.length()==0) details.addView(caption("目前没有电脑任务。提交后，在这里打开持续监控。"));
         if(items!=null) for(int i=0;i<items.length();i++){
             JSONObject job=items.optJSONObject(i);
@@ -565,6 +639,8 @@ final class MobileChat {
             String who=state.equals("待审批")?"等你验收":state.equals("失败")?"请检查原因":
                 state.matches("排队|开发中")?"等电脑回报":"已结束";
             TextView label=caption("#"+id+"   "+who+(active?"   ·   持续监控中":""));
+            label.setTextSize(13);
+            label.setPadding(0,0,0,pad);
             label.setTextColor(state.matches("待审批|失败")?0xffa34b16:0xff326699);
             card.addView(label);
             TextView title=text(job.optString("title"));
@@ -584,12 +660,15 @@ final class MobileChat {
                         .append("    ").append(event.optString("state"));
                 }
                 TextView lines=caption(history.toString());
-                lines.setLineSpacing(host.dp(4),1);
+                lines.setTextSize(14);
+                lines.setLineSpacing(host.dp(10),1);
+                lines.setPadding(pad,pad,pad,pad);
+                lines.setBackground(shape(0xffeff2fc,14));
                 card.addView(lines);
             } else if(job.optLong("changed")>0){
                 card.addView(caption("最近更新  "+android.text.format.DateFormat.format("MM/dd HH:mm",job.optLong("changed")*1000)));
             }
-            if(state.matches("排队|开发中|待审批")){
+            if(!previewing && state.matches("排队|开发中|待审批")){
                 Button toggle=button(active?"停止监控 · 保留任务":"持续监控这项任务");
                 if(!active) primary(toggle);
                 toggle.setOnClickListener(v->{ panel.dismiss();direct((active?"停止监控 ":"持续监控 ")+id); });
@@ -641,6 +720,11 @@ final class MobileChat {
         sub.setPadding(0,host.dp(8),0,0);
         sub.setGravity(Gravity.CENTER);
         box.addView(sub);
+        if(previewing){
+            Button demo=button("看看对话示例  ›");
+            demo.setOnClickListener(v->sample());
+            box.addView(demo);
+        }
         LinearLayout quick=new LinearLayout(host);
         quick.setGravity(Gravity.CENTER);
         box.addView(quick,new LinearLayout.LayoutParams(-1,host.dp(72)));
@@ -652,6 +736,23 @@ final class MobileChat {
             quick.addView(b,lp);
             b.setOnClickListener(v->pick(i));
         }
+    }
+    private void sample(){
+        try {
+            JSONArray messages=new JSONArray();
+            String[] lines={"我把实验笔记整理了一半，有点乱。","先把最想说的发现挑出来吧。剩下的，我帮你按日期和实验条件排好。","那你帮我盯着进度，做好叫我。","好，整理完我喊你。你先去喝口水吧。"};
+            for(int i=0;i<lines.length;i++) messages.put(new JSONObject()
+                .put("role",i%2==0?"user":"assistant").put("content",lines[i]));
+            lastMessage="";
+            render(null,messages);
+            Button back=button("示例对话  ·  返回首页");
+            back.setBackground(glass(22));
+            back.setOnClickListener(v->preview());
+            LinearLayout.LayoutParams layout=new LinearLayout.LayoutParams(-2,-2);
+            layout.gravity=Gravity.CENTER_HORIZONTAL;
+            layout.setMargins(0,host.dp(12),0,host.dp(12));
+            thread.addView(back,layout);
+        }catch(org.json.JSONException ignored){}
     }
     private final String[] names={"做分析","查论文","写代码","修改源码","电脑编程","电脑补丁","开发进度","调整性格","创建技能","使用技能","技能列表","回退技能"};
     private final String[] commands={"工作 ","论文简报：","写程序 ","开发自己 ","电脑开发 ","电脑开发 ","开发进度","调整性格 ","创建技能 ","使用技能 ","技能列表","回退技能 "};
@@ -715,7 +816,8 @@ final class MobileChat {
     }
     private GradientDrawable accent(int radius) {
         GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-            new int[]{0xff485ec8,0xff7242bd});
+            COLORS[theme]);
+        accents.put(d,true);
         d.setCornerRadius(host.dp(radius));
         return d;
     }
