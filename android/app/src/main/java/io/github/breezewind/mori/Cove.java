@@ -32,23 +32,38 @@ final class Cove extends Drawable {
     }
     @Override public void draw(Canvas c){
         float w=getBounds().width()/dp, h=getBounds().height()/dp;
-        float horizon=Math.min(compact?120:242,h*(compact?.26f:.48f));
+        float horizon=Math.min(compact?210:328,h*(compact?.38f:.46f));
         c.save(); c.scale(dp,dp);
-        p.setShader(new LinearGradient(0,0,0,horizon,new int[]{0xffb7cff6,0xffd9dcff,0xffffdfd5,0xffffedcd},null,Shader.TileMode.CLAMP));
+        p.setShader(new LinearGradient(0,0,0,horizon,new int[]{0xff302d68,0xff646bc1,0xffbb9ae3,0xffffc8bd},null,Shader.TileMode.CLAMP));
         c.drawRect(0,0,w,horizon+1,p); p.setShader(null);
-        float sun=w*.73f, sy=horizon-26;
-        for(int i=4;i>=1;i--){p.setColor(i==1?0xfffff7cf:0x29fff9dd); c.drawCircle(sun,sy,19+i*8,p);}
-        cloud(c,w*.12f,horizon-58,.78f); cloud(c,w*.94f,horizon-47,.52f);
-        cloud(c,w*.57f,horizon-75,.34f);
-        for(int i=0;i<4;i++){
-            float x=w*.22f+12*i,y=horizon-40-9*(i%3);
-            line(c,0xff686fa5,1.3f,x-4,y-2,x,y);line(c,0xff686fa5,1.3f,x,y,x+3,y-3);
+        java.util.Random sky=new java.util.Random(41);
+        for(int i=0;i<w*.35f;i++){
+            float x=sky.nextFloat()*w, y=sky.nextFloat()*horizon;
+            p.setColor(0xaaffffff);
+            c.drawCircle(x,y,.4f+sky.nextFloat(),p);
+            if(i%12==0){
+                line(c,0xeeffffff,1,x-3,y,x+3,y);
+                line(c,0xeeffffff,1,x,y-5,x,y+5);
+            }
         }
+        float sun=w*.82f, sy=horizon-69;
+        p.setShader(new RadialGradient(sun,sy,78,0xffffefcc,0x00ffdbfe,Shader.TileMode.CLAMP));
+        c.drawCircle(sun,sy,78,p);
+        p.setShader(null);
+        Path moon=new Path();
+        moon.addCircle(sun,sy,23,Path.Direction.CW);
+        Path shadow=new Path();
+        shadow.addCircle(sun+10,sy-8,21,Path.Direction.CW);
+        moon.op(shadow,Path.Op.DIFFERENCE);
+        p.setColor(0xfffff8dc);
+        c.drawPath(moon,p);
+        cloud(c,w*.08f,horizon-56,.68f);
+        cloud(c,w*.98f,horizon-38,.45f);
         float k=Math.min(w/350f,1.8f);
         hill(c,0xffc2bde1,0,horizon,k*.96f); hill(c,0xffc6bddc,w,horizon,-k*.73f);
-        hill(c,0xff929bcf,0,horizon,k*.62f); hill(c,0xff828fbe,w,horizon,-k*.49f);
-        p.setShader(new LinearGradient(0,horizon,0,horizon+(compact?88:245),
-            new int[]{0xff86b6d8,0xffa4dadd,0xffd5ebf4,0xfff5f6fd},null,Shader.TileMode.CLAMP));
+        hill(c,0xff6567aa,0,horizon,k*.62f); hill(c,0xff535193,w,horizon,-k*.49f);
+        p.setShader(new LinearGradient(0,horizon,0,horizon+(compact?190:315),
+            new int[]{0xff777ac9,0xffacbdfa,0xffd6e6ff,0xffeeeefe},null,Shader.TileMode.CLAMP));
         c.drawRect(0,horizon,w,h,p);p.setShader(null);
         java.util.Random r=new java.util.Random(77);
         for(int i=0;i<w*.72f;i++){

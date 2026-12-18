@@ -197,3 +197,6 @@ Codex extended ed1d55f node.py, service.py, MobileChat.java, README and tests/te
 
 ## cbccdff mobile timeline
 Codex extended 9631e1b MobileChat.java, node.py and tests/test_watch.py. Show responsible party and last five transitions per job by insertion order with an SQLite index. 59 tests passed with a socket warning. ECS updated and isolated queue checked, HTTP 200. Debug 0.3.3 installed on MuMu and preview panel opened. APK hashes matched and HTTPS range returned 206. Next agent verify authenticated cards on physical phone and notifications. No OS push.
+
+## Android 0.3.4
+Codex updated the 9f7047d baseline in Cove.java, MainActivity.java and MobileChat.java. New dusk sky, compact tracking control, composer, message bubbles and system bar colors. Debug 14 built and installed over 13. Checked MuMu landscape and portrait preview and restored resolution. APK uploaded with matching SHA256. Next verify authenticated messages, files, large fonts and keyboard on a physical phone.

@@ -58,6 +58,8 @@ final class MobileChat {
         settings = host.getSharedPreferences("mori-mobile-connection", MainActivity.MODE_PRIVATE);
         LinearLayout bar = new LinearLayout(host);
         bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setBackground(glass(25));
+        bar.setPadding(host.dp(6),host.dp(5),host.dp(4),host.dp(5));
         root.addView(bar);
         bar.addView(portrait, new LinearLayout.LayoutParams(host.dp(52),host.dp(52)));
         LinearLayout identity = new LinearLayout(host);
@@ -151,12 +153,17 @@ final class MobileChat {
                         .setPositiveButton("完成",null).show();
                 }
             }).show());
-        activity = button("◉   大肥鱼在做什么？                         ›");
+        activity = button("◉   大肥鱼在做什么？    ›");
         activity.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         activity.setTextSize(14);
-        activity.setBackground(shape(0xdaffffff,18));
+        activity.setBackground(shape(0x70232361,22));
+        activity.setTextColor(0xffffffff);
+        activity.setPadding(host.dp(16),0,host.dp(16),0);
         activity.setOnClickListener(v -> showActivity());
-        chat.addView(activity);
+        LinearLayout.LayoutParams watchLayout=new LinearLayout.LayoutParams(-2,-2);
+        watchLayout.gravity=Gravity.CENTER_HORIZONTAL;
+        watchLayout.setMargins(0,host.dp(8),0,host.dp(6));
+        chat.addView(activity,watchLayout);
         history = new NestedScrollView(host);
         history.setFillViewport(true);
         chat.addView(history, new LinearLayout.LayoutParams(-1,0,1));
@@ -168,9 +175,9 @@ final class MobileChat {
         mode.setOnClickListener(v -> choose("", "", "给大肥鱼发消息"));
         chat.addView(mode);
         LinearLayout row = new LinearLayout(host);
-        row.setBackground(shape(0xffffffff,26));
+        row.setBackground(glass(32));
         row.setPadding(0,host.dp(5),host.dp(5),host.dp(5));
-        row.setElevation(host.dp(2));
+        row.setElevation(host.dp(6));
         row.setGravity(Gravity.CENTER_VERTICAL);
         chat.addView(row);
         Button tasks = button("＋");
@@ -186,6 +193,7 @@ final class MobileChat {
         send = button("发送");
         primary(send);
         icon(send,1);
+        send.setBackground(accent(28));
         send.setContentDescription("发送");
         send.setTextSize(23);
         Button speak = button("语音");
@@ -382,11 +390,14 @@ final class MobileChat {
             label.setTextIsSelectable(true);
             label.setTextSize(16);
             label.setTextColor(user ? 0xffffffff : 0xff192f49);
-            label.setPadding(host.dp(12), host.dp(9), host.dp(12), host.dp(9));
+            label.setPadding(host.dp(16), host.dp(12), host.dp(16), host.dp(12));
             label.setMaxWidth(Math.max(host.dp(160), host.getResources().getDisplayMetrics().widthPixels - host.dp(100)));
             GradientDrawable bubble = new GradientDrawable();
-            bubble.setColor(user ? 0xff495cb1 : 0xffffffff);
-            bubble.setCornerRadius(host.dp(15));
+            if(user) bubble=accent(20);
+            else bubble=glass(20);
+            float big=host.dp(20), small=host.dp(5);
+            float left=user?big:small, right=user?small:big;
+            bubble.setCornerRadii(new float[]{big,big,big,big,right,right,left,left});
             label.setBackground(bubble);
             LinearLayout.LayoutParams placement = new LinearLayout.LayoutParams(-2, -2);
             placement.gravity = user ? Gravity.END : Gravity.START;
@@ -618,15 +629,16 @@ final class MobileChat {
         try(java.io.InputStream in=host.getAssets().open("mori.webp")) {
             art.setImageDrawable(android.graphics.drawable.Drawable.createFromStream(in,null));
         } catch(IOException ignored) {}
-        box.addView(art,new LinearLayout.LayoutParams(-1,host.dp(190)));
+        box.addView(art,new LinearLayout.LayoutParams(-1,host.dp(224)));
         art.setOnClickListener(v->workspace());
         TextView greeting=text("嗨，今天想聊什么？");
-        greeting.setTextSize(22);
+        greeting.setTextSize(24);
         greeting.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         greeting.setTextColor(0xff213465);
         greeting.setGravity(Gravity.CENTER);
         box.addView(greeting);
         TextView sub=caption("也可以把手头的事交给我");
+        sub.setPadding(0,host.dp(8),0,0);
         sub.setGravity(Gravity.CENTER);
         box.addView(sub);
         LinearLayout quick=new LinearLayout(host);
@@ -634,7 +646,7 @@ final class MobileChat {
         box.addView(quick,new LinearLayout.LayoutParams(-1,host.dp(72)));
         for(int i:new int[]{0,1,2}) {
             Button b=button(names[i]);
-            b.setBackground(shape(0xffffffff,20));
+            b.setBackground(glass(24));
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);
             lp.setMargins(host.dp(4),host.dp(12),host.dp(4),0);
             quick.addView(b,lp);
@@ -655,7 +667,7 @@ final class MobileChat {
         LinearLayout body=new LinearLayout(host);
         body.setOrientation(LinearLayout.VERTICAL);
         body.setPadding(host.dp(20),0,host.dp(20),host.dp(22));
-        body.setBackground(shape(0xfff2f4ff,24));
+        body.setBackground(glass(28));
         scroll.addView(body);
         int[] edges={0,4,7,12};
         for(int g=0;g<3;g++) {
@@ -665,7 +677,7 @@ final class MobileChat {
                 if((i-edges[g])%3==0){ line=new LinearLayout(host); body.addView(line); }
                 final int index=i;
                 Button b=button(names[i]);
-                b.setBackground(shape(0xffffffff,14));
+                b.setBackground(shape(0xffedf0ff,16));
                 LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);
                 lp.setMargins(5,6,5,6);
                 line.addView(b,lp);
@@ -696,8 +708,19 @@ final class MobileChat {
         b.setPadding(host.dp(13),0,host.dp(13),0);
         b.setCompoundDrawables(new Ink(host,type),null,null,null);
     }
+    private GradientDrawable glass(int radius) {
+        GradientDrawable d=shape(0xecffffff,radius);
+        d.setStroke(host.dp(1),0xddffffff);
+        return d;
+    }
+    private GradientDrawable accent(int radius) {
+        GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+            new int[]{0xff485ec8,0xff7242bd});
+        d.setCornerRadius(host.dp(radius));
+        return d;
+    }
     private void primary(Button b) {
-        b.setBackground(shape(0xff495cb1,16));
+        b.setBackground(accent(18));
         b.setTextColor(0xffffffff);
     }
     private Button button(String value) {

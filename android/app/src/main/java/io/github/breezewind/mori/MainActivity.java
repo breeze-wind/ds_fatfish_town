@@ -44,9 +44,9 @@ public final class MainActivity extends Activity {
         LinearLayout conversation = new LinearLayout(this);
         conversation.setOrientation(LinearLayout.VERTICAL);
         conversation.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xffd9f2ef,0xfff6f9f8,0xffeff4f4}));
-        getWindow().setStatusBarColor(0xffeff7f6);
-        getWindow().setNavigationBarColor(0xffeff7f6);
-        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        getWindow().setStatusBarColor(0xff302d68);
+        getWindow().setNavigationBarColor(0xffeeeefe);
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         conversation.setPadding(dp(16), dp(10), dp(16), dp(8));
         conversation.setOnApplyWindowInsetsListener((v, insets) -> {
             if (android.os.Build.VERSION.SDK_INT >= 30) {
