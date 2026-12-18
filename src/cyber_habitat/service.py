@@ -258,7 +258,7 @@ class HabitatRequestHandler(BaseHTTPRequestHandler):
 
     def _mobile_chat(self, write: bool) -> None:
         mobile = self.server.mobile
-        from .node import owner, board, COMMANDS
+        from .node import owner, board, COMMANDS, monitor_command, run
         header = self.headers.get("Authorization", "")
         admin = owner(mobile.root, header)
         if not admin and not mobile.authorized(header):
@@ -280,7 +280,7 @@ class HabitatRequestHandler(BaseHTTPRequestHandler):
             try:
                 from .development import route
                 from .intent import private_command
-                private = private_command(message.strip())
+                private = (monitor_command(message.strip()) if admin else None) or private_command(message.strip())
                 if private or message.strip().startswith(COMMANDS):
                     if not admin:
                         self._error(HTTPStatus.FORBIDDEN, "需要独立开发令牌")
@@ -315,7 +315,10 @@ class HabitatRequestHandler(BaseHTTPRequestHandler):
                         item["attachments"] = private.cards(ids)
                 messages.extend(commands)
         model = self.server.model
-        self._send(HTTPStatus.OK, {"messages": messages, "engine": {
+        activity = run(mobile.root,"status") if admin else {"items":[]}
+        activity["stage"] = job.stage if job.pending else ""
+        activity["owner"] = admin
+        self._send(HTTPStatus.OK, {"messages": messages, "activity": activity, "engine": {
             "provider": getattr(model, "provider", "openai"),
             "local": model.is_local,
         }})

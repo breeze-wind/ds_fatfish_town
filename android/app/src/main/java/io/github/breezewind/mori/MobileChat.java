@@ -42,6 +42,10 @@ final class MobileChat {
     private volatile int generation;
     private final Button refresh;
     private final Button mode;
+    private final Button activity;
+    private JSONObject activityData = new JSONObject();
+    private boolean tracking;
+    private android.app.Dialog panel;
     private String prefix = "";
 
 
@@ -147,6 +151,12 @@ final class MobileChat {
                         .setPositiveButton("完成",null).show();
                 }
             }).show());
+        activity = button("◉   大肥鱼在做什么？                         ›");
+        activity.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        activity.setTextSize(14);
+        activity.setBackground(shape(0xdaffffff,18));
+        activity.setOnClickListener(v -> showActivity());
+        chat.addView(activity);
         history = new NestedScrollView(host);
         history.setFillViewport(true);
         chat.addView(history, new LinearLayout.LayoutParams(-1,0,1));
@@ -271,6 +281,9 @@ final class MobileChat {
                         compose.setText("");
                         choose("", "", "给大肥鱼发消息");
                     }
+                    activityData = result.optJSONObject("activity");
+                    if (activityData == null) activityData = new JSONObject();
+                    updateActivity();
                     render(origin, messages);
                     JSONObject engine = result.optJSONObject("engine");
                     String provider = engine == null ? "" : engine.optString("provider");
@@ -281,7 +294,7 @@ final class MobileChat {
                     preview.setVisibility(View.GONE);
                     status.setText(label);
                     JSONObject tail = messages.optJSONObject(messages.length()-1);
-                    if (tail != null && tail.optString("content").endsWith("稍后刷新聊天查看。")
+                    if (tracking || tail != null && tail.optString("content").endsWith("稍后刷新聊天查看。")
                             && "assistant".equals(tail.optString("role"))) {
                         status.setText("任务进行中 · 自动刷新");
                         history.removeCallbacks(checkTask);
@@ -418,9 +431,13 @@ final class MobileChat {
     void foreground(boolean visible) {
         foreground = visible;
         voice.foreground(visible);
+        if (visible && !previewing && chat.getVisibility()==View.VISIBLE && !loading) {
+            history.removeCallbacks(checkTask);
+            history.postDelayed(checkTask,500);
+        }
         updatePortrait();
     }
-    void close() { history.removeCallbacks(checkTask); closed = true; voice.close(); network.shutdownNow(); }
+    void close() { if(panel!=null) panel.dismiss(); history.removeCallbacks(checkTask); closed = true; voice.close(); network.shutdownNow(); }
     private void ui(Runnable work) { host.runOnUiThread(() -> { if (!closed) work.run(); }); }
     private TextView text(String value) { TextView label = new TextView(host); label.setText(value); return label; }
     private EditText field(String hint, int inputType) {
@@ -469,6 +486,78 @@ final class MobileChat {
         }
         compose.setText(command);
         request(true);
+    }
+    private void updateActivity() {
+        String stage=activityData.optString("stage");
+        JSONArray items=activityData.optJSONArray("items");
+        tracking=!stage.isEmpty();
+        int count=0;
+        String first="";
+        if(items!=null) for(int i=0;i<items.length();i++){
+            JSONObject job=items.optJSONObject(i);
+            if(job!=null && job.optBoolean("active")){
+                count++;
+                if(first.isEmpty()) first="#"+job.optInt("id")+"  "+job.optString("state");
+                if(!"待审批".equals(job.optString("state"))) tracking=true;
+            }
+        }
+        String title=!stage.isEmpty()?stage:count>0?"跟进中  ·  "+first+(count>1?"  等 "+count+" 项":""):"大肥鱼在做什么？";
+        activity.setText("◉   "+title+"    ›");
+        if(panel!=null && panel.isShowing()) fillActivity();
+    }
+    private LinearLayout details;
+    private void showActivity() {
+        panel=new android.app.Dialog(host);
+        panel.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        android.widget.ScrollView scroll=new android.widget.ScrollView(host);
+        details=new LinearLayout(host);
+        details.setOrientation(LinearLayout.VERTICAL);
+        details.setPadding(host.dp(20),host.dp(20),host.dp(20),host.dp(18));
+        details.setBackground(shape(0xfff3f5ff,26));
+        scroll.addView(details);
+        fillActivity();
+        panel.setContentView(scroll);
+        panel.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+        panel.getWindow().setGravity(Gravity.BOTTOM);
+        panel.show();
+        panel.getWindow().setLayout(Math.min(host.dp(500),host.getResources().getDisplayMetrics().widthPixels),-2);
+    }
+    private void fillActivity() {
+        details.removeAllViews();
+        TextView heading=text("大肥鱼的动态");
+        heading.setTextSize(22);
+        heading.setTextColor(0xff213465);
+        heading.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        details.addView(heading);
+        String stage=activityData.optString("stage");
+        boolean admin=activityData.optBoolean("owner");
+        long age=activityData.optLong("age",-1);
+        details.addView(caption(previewing?"预览模式 · 连接后显示真实进度":!stage.isEmpty()?stage:
+            !admin?"聊天已就绪。电脑监控需要开发令牌。":age<0?"等待电脑节点签到":
+            "电脑上次签到  ·  "+(age<60?age+" 秒前":age/60+" 分钟前")+(age>90?"，可能忙碌或离线":"")));
+        JSONArray items=activityData.optJSONArray("items");
+        if(items==null || items.length()==0) details.addView(caption("目前没有电脑任务。提交后，在这里打开持续监控。"));
+        if(items!=null) for(int i=0;i<items.length();i++){
+            JSONObject job=items.optJSONObject(i);
+            if(job==null) continue;
+            String id=job.optString("id");
+            boolean active=job.optBoolean("active");
+            String state=job.optString("state");
+            String changed=job.optLong("changed")>0?"  ·  "+android.text.format.DateFormat.format("MM/dd HH:mm",job.optLong("changed")*1000):"";
+            TextView card=caption("#"+id+"   "+state+changed+"\n"+job.optString("title")+"\n"+job.optString("detail"));
+            card.setLineSpacing(host.dp(3),1);
+            details.addView(card);
+            if(state.matches("排队|开发中|待审批")){
+                Button toggle=button(active?"停止监控 · 保留任务":"持续监控这项任务");
+                if(!active) primary(toggle);
+                toggle.setOnClickListener(v->{ panel.dismiss();direct((active?"停止监控 ":"持续监控 ")+id); });
+                details.addView(toggle);
+            }
+        }
+        details.addView(caption("服务器记录任务变化。待审批时等你决定，交付、取消或失败后结束监控。"));
+        Button done=button("收起");
+        done.setOnClickListener(v->panel.dismiss());
+        details.addView(done);
     }
     private void taskActions(String content) {
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("^#([0-9]+) · (待审批|排队|开发中|失败)\\n").matcher(content);
