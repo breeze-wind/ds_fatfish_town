@@ -225,13 +225,17 @@ class HabitatRequestHandler(BaseHTTPRequestHandler):
 
     def _mobile_chat(self, write: bool) -> None:
         mobile = self.server.mobile
-        if not mobile.authorized(self.headers.get("Authorization")):
+        from .node import owner, board, COMMANDS
+        header = self.headers.get("Authorization", "")
+        admin = owner(mobile.root, header)
+        if not admin and not mobile.authorized(header):
             self._error(HTTPStatus.UNAUTHORIZED, "手机聊天未启用或连接令牌无效")
             return
         resident = self.server.director.residents.get(mobile.resident_id)
         if resident is None:
             self._error(HTTPStatus.NOT_FOUND, "未配置手机聊天角色")
             return
+        commands = None
         if write:
             body = self._read_json()
             if body is None:
@@ -242,7 +246,12 @@ class HabitatRequestHandler(BaseHTTPRequestHandler):
                 return
             try:
                 from .development import route
-                if not route(self.server, message.strip()) and not self.server.research.submit(self.server, message.strip()):
+                if message.strip().startswith(COMMANDS):
+                    if not admin:
+                        self._error(HTTPStatus.FORBIDDEN, "需要独立开发令牌")
+                        return
+                    commands = board(mobile.root, message.strip())
+                elif not route(self.server, message.strip()) and not self.server.research.submit(self.server, message.strip()):
                     self.server.respond_to_resident(resident.id, message.strip(), mobile=True)
             except ValueError as exc:
                 self._error(HTTPStatus.BAD_REQUEST, str(exc))
@@ -257,6 +266,19 @@ class HabitatRequestHandler(BaseHTTPRequestHandler):
         if job.pending:
             messages.extend([{"role": "user", "content": job.pending[0], "attachments": []},
                              {"role": "assistant", "content": job.stage + "，可以退出，稍后刷新聊天查看。", "attachments": []}])
+        if admin:
+            if commands is None and not write:
+                commands = board(mobile.root, "开发进度")
+                if len(commands)==1 and not commands[0]["content"].startswith("#"):
+                    commands = None
+            if commands:
+                for item in commands:
+                    artifact = item.pop("artifact", None)
+                    if artifact:
+                        private = mobile.private()
+                        ids = [k for k,(path,_) in private.catalog().items() if path.name == artifact]
+                        item["attachments"] = private.cards(ids)
+                messages.extend(commands)
         model = self.server.model
         self._send(HTTPStatus.OK, {"messages": messages, "engine": {
             "provider": getattr(model, "provider", "openai"),
@@ -265,6 +287,8 @@ class HabitatRequestHandler(BaseHTTPRequestHandler):
 
     def _mobile_file(self, parsed) -> None:
         entry = self.server.mobile.open_link(parsed)
+        if entry is None:
+            entry = self.server.mobile.private().open_link(parsed)
         if entry is None:
             self._error(HTTPStatus.NOT_FOUND, "附件不存在或链接过期")
             return

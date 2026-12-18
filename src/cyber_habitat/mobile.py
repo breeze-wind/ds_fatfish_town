@@ -29,12 +29,19 @@ class MobileFiles:
         return self.enabled and hmac.compare_digest(
             (value or "").encode("utf-8"), ("Bearer " + self.secret).encode("ascii"))
 
+    def private(self):
+        from copy import copy
+        files = copy(self)
+        files.root = self.root / ".node" / "files"
+        files.secret = hmac.new(self.secret.encode(), b"owner files", hashlib.sha256).hexdigest() if self.enabled else ""
+        return files
+
     def catalog(self):
         if not self.enabled or not self.root.is_dir():
             return {}
         entries = {}
         for path in sorted(self.root.iterdir()):
-            if len(entries) == MAX_CATALOG:
+            if len(entries) == MAX_CATALOG and self.root.name != "files":
                 break
             if path.name.startswith(".") or len(path.name) > 75 or path.is_symlink() or not path.is_file():
                 continue
