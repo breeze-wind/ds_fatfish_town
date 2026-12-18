@@ -258,3 +258,6 @@ Codex extended 6244643 mobile.py, service.py, Android MobileChat.java and README
 
 ## 7d38b06 Android 0.3.1
 Codex updated 6e7ad08 Android chat, build and activity with Cove.java, service.py and tests/test_download.py. Isolated file streaming with eight slots. 50 unittest cases passed with socket ResourceWarning. Deployed ECS chat returned 200 three times during stalled download. Gradle debug 11, MuMu landscape preview and APK signature verified, server hash matched. Next agent verify physical portrait and live task controls. GitHub fetch timed out twice.
+
+## 46c2c34 · Natural task requests
+Codex updated prior 7d38b06 service.py with intent.py, tests/test_intent.py and README. Replaced fixed delegation prefix with bounded suggestions and follow-up handling. 54 unittest tests passed. ECS temporary session clarified a script request, delivered .py and .txt and resumed casual chat. Live backend deployed, authenticated GET 200. No APK change. Next agent evaluate false triggers on conversational queries and context switches. GitHub fetch timed out.
