@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import json
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
+from threading import BoundedSemaphore
 import mimetypes
 import re
 import sqlite3
@@ -53,6 +56,9 @@ def _event_json(event) -> dict[str, object]:
 class HabitatHTTPServer(HTTPServer):
     def __init__(self, address: tuple[str, int], db_path: str, seed: int,
                  random_event_chance: float):
+        self.downloads = ThreadPoolExecutor(max_workers=8)
+        self.slots = BoundedSemaphore(8)
+        self.transfers = {}
         self.store = SQLiteEventStore(db_path)
         self.director = WorldDirector(
             MockRuntime(), self.store, seed=seed, random_event_chance=random_event_chance
@@ -136,11 +142,41 @@ class HabitatHTTPServer(HTTPServer):
             return self.research.stage, None
         return answer, self.store.record_exchange(resident_id, message, answer, identifiers)
 
+    def get_request(self):
+        client, addr = super().get_request()
+        client.settimeout(10)
+        return client, addr
+
+    def shutdown_request(self, request):
+        # Handler has flushed headers. Move only file IO off the SQLite thread.
+        transfer = self.transfers.pop(request, None)
+        if transfer is None:
+            return super().shutdown_request(request)
+        try:
+            self.downloads.submit(self._stream, request, *transfer)
+        except RuntimeError:
+            transfer[0].close()
+            self.slots.release()
+            super().shutdown_request(request)
+
+    def _stream(self, request, stream, remaining):
+        try:
+            with stream:
+                while remaining and (chunk := stream.read(min(65536, remaining))):
+                    request.sendall(chunk)
+                    remaining -= len(chunk)
+        except OSError:
+            pass
+        finally:
+            self.slots.release()
+            super().shutdown_request(request)
+
     def service_actions(self):
         self.research.poll(self)
 
     def server_close(self) -> None:
         try:
+            self.downloads.shutdown(wait=False)
             self.research.pool.shutdown(wait=False)
             self.autonomy.close()
             super().server_close()
@@ -307,7 +343,13 @@ class HabitatRequestHandler(BaseHTTPRequestHandler):
         except OSError:
             self._error(HTTPStatus.NOT_FOUND, "附件已移除")
             return
-        with stream:
+        with ExitStack() as cleanup:
+            cleanup.enter_context(stream)
+            if self.command != "HEAD":
+                if not self.server.slots.acquire(blocking=False):
+                    self._error(HTTPStatus.SERVICE_UNAVAILABLE, "下载繁忙，请稍后重试")
+                    return
+                cleanup.callback(self.server.slots.release)
             stream.seek(start)
             remaining = end - start + 1
             mime = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
@@ -322,12 +364,8 @@ class HabitatRequestHandler(BaseHTTPRequestHandler):
                 self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
             self.end_headers()
             if self.command != "HEAD":
-                try:
-                    while remaining and (chunk := stream.read(min(65536, remaining))):
-                        self.wfile.write(chunk)
-                        remaining -= len(chunk)
-                except (BrokenPipeError, ConnectionResetError):
-                    pass
+                self.server.transfers[self.connection] = (stream, remaining)
+                cleanup.pop_all()
 
     def do_HEAD(self) -> None:
         parsed = urlsplit(self.path)

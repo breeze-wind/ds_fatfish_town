@@ -43,9 +43,9 @@ public final class MainActivity extends Activity {
         SharedPreferences notes = getSharedPreferences("mori-local", MODE_PRIVATE);
         LinearLayout conversation = new LinearLayout(this);
         conversation.setOrientation(LinearLayout.VERTICAL);
-        conversation.setBackgroundColor(0xfff2f6fb);
-        getWindow().setStatusBarColor(0xfff2f6fb);
-        getWindow().setNavigationBarColor(0xfff2f6fb);
+        conversation.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xffd9f2ef,0xfff6f9f8,0xffeff4f4}));
+        getWindow().setStatusBarColor(0xffeff7f6);
+        getWindow().setNavigationBarColor(0xffeff7f6);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         conversation.setPadding(dp(16), dp(10), dp(16), dp(8));
         conversation.setOnApplyWindowInsetsListener((v, insets) -> {

@@ -62,3 +62,6 @@ powershell -NoProfile -File scripts/build_mori_android_preview.ps1 -Gradle '你�
 
 ## 0.2.1 语音
 构建前运行 python scripts/prepare_android_voice.py，校验并展开 Vosk small-cn 0.22、vosk-android 0.3.47 和 JNA 5.13.0。Gradle 属性 moriVersionCode=8，moriVersionName=0.2.1。默认内置中文识别，联网选项允许系统语音服务处理音频，系统识别出错后重新使用内置引擎。聊天发送识别文字。朗读需系统中文 TTS。
+
+## 0.3.1 海湾主题
+Gradle 参数 moriVersionCode=11、moriVersionName=0.3.1。可选 moriOrigin 预填 HTTPS 服务地址，不要在构建参数中存令牌。点加号选择任务，直接输入内容，点模式名称退出。右上角刷新在等待时变成关闭图标，只停止客户端等待，服务端可能仍在执行，重发前先刷新。刷新连接和读取超时分别为 6 秒和 7 秒。

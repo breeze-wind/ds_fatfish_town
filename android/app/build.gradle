@@ -7,6 +7,7 @@ android {
     compileSdk 35
     buildFeatures { buildConfig true }
     defaultConfig {
+        buildConfigField 'String', 'MORI_ORIGIN', groovy.json.JsonOutput.toJson(providers.gradleProperty('moriOrigin').orElse('').get())
         applicationId 'io.github.breezewind.mori'
         minSdk 28
         targetSdk 35

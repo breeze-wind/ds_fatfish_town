@@ -36,11 +36,19 @@ final class MobileChat {
     private final TextView status;
     private final EditText base, token, compose;
     private final Button connect, send;
-    private final ExecutorService network = Executors.newSingleThreadExecutor();
-    private boolean closed;
+    private final ExecutorService network = Executors.newFixedThreadPool(3);
+    private boolean closed, loading;
+    private final Cove cove;
+    private volatile int generation;
+    private final Button refresh;
+    private final Button mode;
+    private String prefix = "";
+
 
     MobileChat(MainActivity host, LinearLayout root, Attachments attachments, PetPortrait portrait, View tools) {
         this.host = host;
+        cove = new Cove(host.getResources().getDisplayMetrics().density);
+        root.setBackground(cove);
         this.attachments = attachments;
         this.portrait = portrait;
         settings = host.getSharedPreferences("mori-mobile-connection", MainActivity.MODE_PRIVATE);
@@ -59,44 +67,53 @@ final class MobileChat {
         identity.addView(heading);
         status = text("等待连接");
         status.setTextSize(12);
-        status.setTextColor(0xff376684);
+        status.setTextColor(0xff3d5189);
         identity.addView(status);
-        Button refresh = button("刷新");
-        Button options = button("设置");
+        refresh = button("刷新");
+        Button options = button("•••");
+        options.setContentDescription("设置");
+        icon(options,4);
+        refresh.setContentDescription("刷新或停止等待");
+        icon(refresh,0);
+        refresh.setTextSize(21);
         bar.addView(refresh);
         bar.addView(options);
-        refresh.setOnClickListener(v -> { if (sendReady()) request(false); });
+        refresh.setOnClickListener(v -> { if (loading) { generation++; finishRequest(); voiceOff(); status.setText("已停止等待 · 刷新查结果"); } else if (sendReady()) request(false); });
         base = field("https://你的 Mori 私有地址", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         token = field("手机连接令牌", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        base.setText(settings.getString("origin", ""));
+        base.setText(settings.getString("origin", BuildConfig.MORI_ORIGIN));
         token.setText(settings.getString("token", ""));
         boolean configured = base.length() > 0 && token.length() > 0;
         LinearLayout connection = new LinearLayout(host);
         connection.setOrientation(LinearLayout.VERTICAL);
         connection.setPadding(0,host.dp(18),0,0);
+        connection.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         root.addView(connection, new LinearLayout.LayoutParams(-1,0,1));
         android.widget.ScrollView form = new android.widget.ScrollView(host);
-        connection.addView(form);
+        connection.addView(form,new LinearLayout.LayoutParams(-1,-2));
         LinearLayout card = new LinearLayout(host);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(host.dp(18),host.dp(20),host.dp(18),host.dp(18));
-        card.setBackground(shape(0xffffffff,22));
-        form.addView(card);
-        TextView welcome = text("连接你的 Mori");
+        card.setBackground(shape(0xfaffffff,26));
+        android.widget.FrameLayout.LayoutParams bounds = new android.widget.FrameLayout.LayoutParams(
+            Math.min(host.dp(440),host.getResources().getDisplayMetrics().widthPixels-host.dp(32)), -2, Gravity.CENTER_HORIZONTAL);
+        form.addView(card,bounds);
+        TextView welcome = text("你好，我是大肥鱼");
         welcome.setTextSize(24);
-        welcome.setTextColor(0xff142e4d);
+        welcome.setTextColor(0xff213465);
         welcome.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         card.addView(welcome);
-        card.addView(text("首次连接成功后会自动保存。换设备时需要重新填写。"));
+        card.addView(text("连接 Mori，继续上次的对话。"));
         card.addView(caption("01    服务器地址"));
         card.addView(base);
         card.addView(caption("02    手机连接令牌"));
         card.addView(token);
-        card.addView(text("使用 Mori 专用令牌，不能填模型 API Key。"));
+        card.addView(text("使用你的 Mori 令牌，非模型密钥。"));
         connect = button("连接并进入聊天");
         primary(connect);
         card.addView(connect);
-        preview = button("先看看工作台");
+        ((LinearLayout.LayoutParams)connect.getLayoutParams()).topMargin=host.dp(20);
+        preview = button("先逛逛");
         preview.setVisibility(configured ? View.GONE : View.VISIBLE);
         preview.setOnClickListener(v -> preview());
         card.addView(preview);
@@ -120,6 +137,7 @@ final class MobileChat {
         options.setOnClickListener(v -> new android.app.AlertDialog.Builder(host)
             .setTitle("设置").setItems(new String[]{"服务器与令牌","备忘、文件与版本更新"}, (dialog, index) -> {
                 if (index == 0) {
+                    if (loading) { generation++; finishRequest(); }
                     voiceOff();
                     chat.setVisibility(View.GONE);
                     connection.setVisibility(View.VISIBLE);
@@ -135,37 +153,49 @@ final class MobileChat {
         thread = new LinearLayout(host);
         thread.setOrientation(LinearLayout.VERTICAL);
         history.addView(thread);
+        mode = button("");
+        mode.setVisibility(View.GONE);
+        mode.setOnClickListener(v -> choose("", "", "给大肥鱼发消息"));
+        chat.addView(mode);
         LinearLayout row = new LinearLayout(host);
+        row.setBackground(shape(0xffffffff,26));
+        row.setPadding(0,host.dp(5),host.dp(5),host.dp(5));
+        row.setElevation(host.dp(2));
         row.setGravity(Gravity.CENTER_VERTICAL);
         chat.addView(row);
         Button tasks = button("＋");
-        tasks.setTextSize(23);
+        icon(tasks,3);
         tasks.setContentDescription("新建任务");
         row.addView(tasks);
-        compose = field("发消息或点 ＋ 创建任务", InputType.TYPE_CLASS_TEXT);
+        compose = field("给大肥鱼发消息", InputType.TYPE_CLASS_TEXT);
+        compose.setSingleLine(false);
+        compose.setMaxLines(5);
+        compose.setBackgroundColor(0);
+        compose.setPadding(0,host.dp(10),0,host.dp(10));
         row.addView(compose,new LinearLayout.LayoutParams(0,-2,1));
         send = button("发送");
         primary(send);
+        icon(send,1);
+        send.setContentDescription("发送");
+        send.setTextSize(23);
+        Button speak = button("语音");
+        speak.setContentDescription("语音聊天");
+        icon(speak,2);
+        row.addView(speak);
         row.addView(send);
         LinearLayout audio = new LinearLayout(host);
         audio.setOrientation(LinearLayout.VERTICAL);
         audio.setVisibility(View.GONE);
         chat.addView(audio);
         voice = new VoiceChat(host, audio, compose, () -> request(true), this::updatePortrait);
-        LinearLayout actions = new LinearLayout(host);
-        chat.addView(actions, chat.indexOfChild(row));
-        Button work = button("工作台");
-        Button speak = button("语音聊天");
-        actions.addView(work,new LinearLayout.LayoutParams(0,-2,1));
-        actions.addView(speak,new LinearLayout.LayoutParams(0,-2,1));
         speak.setOnClickListener(v -> {
             boolean open = audio.getVisibility() != View.VISIBLE;
             if (!open) voiceOff();
             audio.setVisibility(open ? View.VISIBLE : View.GONE);
-            speak.setText(open ? "收起语音" : "语音聊天");
+            icon(speak,open ? 5 : 2);
         });
         tasks.setOnClickListener(v -> workspace());
-        work.setOnClickListener(v -> workspace());
+
         connect.setOnClickListener(view -> request(false));
         send.setOnClickListener(view -> request(true));
         if (configured) {
@@ -192,6 +222,7 @@ final class MobileChat {
             status.setText("连接后即可发送");
             return;
         }
+        if (waitingForReply) return;
         if (write && voice.isListening()) {
             status.setText("请先说完，再发送。");
             return;
@@ -199,7 +230,9 @@ final class MobileChat {
         boolean readReply = write && voice.takeVoiceTurn();
         final URI origin;
         final String secret = token.getText().toString().trim();
-        final String draft = compose.getText().toString();
+        final String input = compose.getText().toString();
+        final String selected = prefix;
+        final String draft = selected + input;
         try {
             origin = URI.create(base.getText().toString().trim());
             if (!"https".equals(origin.getScheme()) || origin.getHost() == null
@@ -211,26 +244,33 @@ final class MobileChat {
             if (readReply) voice.replyFailed();
             return;
         }
-        if (write && (draft.trim().isEmpty() || draft.codePointCount(0, draft.length()) > 1000)) {
+        if (write && (input.trim().isEmpty() || draft.codePointCount(0, draft.length()) > 1000)) {
             status.setText("请输入 1 到 1000 字。");
             if (readReply) voice.replyFailed();
             return;
         }
         if (!readReply) voice.endVoice();
+        final int id = ++generation;
+        loading = true;
+        icon(refresh,5);
         waitingForReply = write;
         updatePortrait();
         history.removeCallbacks(checkTask);
-        setBusy(true);
-        status.setText(write ? "大肥鱼正在回复…" : "正在连接…");
+        setBusy(write || connection.isShown());
+        if (write || connection.isShown()) status.setText(write ? "大肥鱼正在回复…" : "正在连接…");
         network.execute(() -> {
             try {
                 JSONObject result = exchange(origin.resolve("/mobile/chat"), secret, write ? draft.trim() : null);
                 JSONArray messages = result.getJSONArray("messages");
                 String cached = textHistory(messages).toString();
                 ui(() -> {
+                    if (id != generation) return;
                     settings.edit().putString("origin", origin.toString()).putString("token", secret)
                         .putString("recentMessages", cached).apply();
-                    if (write && compose.getText().toString().equals(draft)) compose.setText("");
+                    if (write && compose.getText().toString().equals(input) && selected.equals(prefix)) {
+                        compose.setText("");
+                        choose("", "", "给大肥鱼发消息");
+                    }
                     render(origin, messages);
                     JSONObject engine = result.optJSONObject("engine");
                     String provider = engine == null ? "" : engine.optString("provider");
@@ -255,8 +295,9 @@ final class MobileChat {
                 });
             } catch (Exception e) {
                 ui(() -> {
+                    if (id != generation) return;
                     finishRequest();
-                    status.setText(e instanceof IOException && e.getMessage() != null
+                    status.setText(e instanceof java.net.SocketTimeoutException ? "等待超时 · 请刷新查看" : e instanceof javax.net.ssl.SSLException ? "安全连接失败 · 请检查证书" : e instanceof java.net.ConnectException ? "服务器暂不可达" : e instanceof IOException && e.getMessage() != null
                         ? e.getMessage() : "聊天请求未完成，请检查连接后重试。");
                     if (readReply) voice.replyFailed();
                 });
@@ -265,6 +306,8 @@ final class MobileChat {
     }
 
     private void finishRequest() {
+        loading = false;
+        icon(refresh,0);
         waitingForReply = false;
         setBusy(false);
         updatePortrait();
@@ -272,8 +315,8 @@ final class MobileChat {
 
     private JSONObject exchange(URI endpoint, String secret, String message) throws Exception {
         HttpsURLConnection c = (HttpsURLConnection) endpoint.toURL().openConnection();
-        c.setConnectTimeout(12000);
-        c.setReadTimeout(65000);
+        c.setConnectTimeout(6000);
+        c.setReadTimeout(message == null ? 7000 : 60000);
         c.setInstanceFollowRedirects(false);
         c.setRequestProperty("Authorization", "Bearer " + secret);
         try {
@@ -315,8 +358,9 @@ final class MobileChat {
     }
 
     private void render(URI origin, JSONArray messages) {
+        cove.compact(messages.length()>0);
         thread.removeAllViews();
-        if (messages.length()==0) thread.addView(caption("今天想做点什么？\n打开工作台，写程序、查论文或创建技能。"));
+        if (messages.length()==0) welcome();
         for (int i = 0; i < messages.length(); i++) {
             JSONObject entry = messages.optJSONObject(i);
             if (entry == null) continue;
@@ -328,13 +372,15 @@ final class MobileChat {
             label.setPadding(host.dp(12), host.dp(9), host.dp(12), host.dp(9));
             label.setMaxWidth(Math.max(host.dp(160), host.getResources().getDisplayMetrics().widthPixels - host.dp(100)));
             GradientDrawable bubble = new GradientDrawable();
-            bubble.setColor(user ? 0xff325ed8 : 0xffffffff);
+            bubble.setColor(user ? 0xff495cb1 : 0xffffffff);
             bubble.setCornerRadius(host.dp(15));
             label.setBackground(bubble);
             LinearLayout.LayoutParams placement = new LinearLayout.LayoutParams(-2, -2);
             placement.gravity = user ? Gravity.END : Gravity.START;
             placement.setMargins(host.dp(4), host.dp(4), host.dp(4), host.dp(4));
+            label.setLineSpacing(host.dp(3),1);
             thread.addView(label, placement);
+            if (!user && origin != null) taskActions(entry.optString("content"));
             JSONArray files = entry.optJSONArray("attachments");
             if (origin == null || user || files == null) continue;
             for (int j = 0; j < files.length(); j++) {
@@ -352,7 +398,7 @@ final class MobileChat {
                 } catch (IllegalArgumentException ignored) { }
             }
         }
-        history.post(() -> history.scrollTo(0, thread.getHeight()));
+        history.post(() -> history.scrollTo(0, messages.length()==0 ? 0 : thread.getHeight()));
     }
 
     private void setBusy(boolean busy) {
@@ -383,7 +429,7 @@ final class MobileChat {
         edit.setInputType(inputType);
         edit.setSingleLine(true);
         edit.setTextSize(16);
-        edit.setBackground(shape(0xffe7eef8,14));
+        edit.setBackground(shape(0xffeef1fc,14));
         edit.setPadding(host.dp(12),host.dp(12),host.dp(12),host.dp(12));
         edit.setMinHeight(host.dp(48));
         return edit;
@@ -405,26 +451,116 @@ final class MobileChat {
         ((android.view.inputmethod.InputMethodManager) host.getSystemService("input_method"))
             .hideSoftInputFromWindow(token.getWindowToken(),0);
     }
+    private void choose(String name,String command,String hint) {
+        prefix=command;
+        mode.setText(name + "   ×");
+        mode.setVisibility(command.isEmpty()?View.GONE:View.VISIBLE);
+        compose.setHint(hint);
+        if (!command.isEmpty()) {
+            compose.requestFocus();
+            compose.post(() -> ((android.view.inputmethod.InputMethodManager)host.getSystemService("input_method")).showSoftInput(compose,0));
+        }
+    }
+    private void direct(String command) {
+        if (!sendReady()) return;
+        if (compose.length()>0 || !prefix.isEmpty()) {
+            status.setText("请先处理输入框中的草稿");
+            return;
+        }
+        compose.setText(command);
+        request(true);
+    }
+    private void taskActions(String content) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^#([0-9]+) · (待审批|排队|开发中|失败)\\n").matcher(content);
+        if (!m.find()) return;
+        String number=m.group(1), state=m.group(2);
+        LinearLayout group=new LinearLayout(host);
+        thread.addView(group);
+        String[] actions = state.equals("待审批") ? new String[]{"批准交付","追加要求","取消开发"} :
+            state.equals("失败") ? new String[]{"重试开发","取消开发"} : new String[]{"追加要求","取消开发"};
+        for (String action:actions) {
+            Button b=button(action);
+            group.addView(b);
+            b.setOnClickListener(v -> {
+                if (action.equals("追加要求")) choose("补充 #"+number,action+" "+number+" ","补充你的要求");
+                else new android.app.AlertDialog.Builder(host).setMessage(action+" #"+number+"？")
+                    .setPositiveButton("确定",(d,i)->direct(action+" "+number)).setNegativeButton("返回",null).show();
+            });
+        }
+    }
+    private void welcome() {
+        LinearLayout box=new LinearLayout(host);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setPadding(0,host.dp(16),0,host.dp(12));
+        thread.addView(box);
+        android.widget.ImageView art=new android.widget.ImageView(host);
+        try(java.io.InputStream in=host.getAssets().open("mori.webp")) {
+            art.setImageDrawable(android.graphics.drawable.Drawable.createFromStream(in,null));
+        } catch(IOException ignored) {}
+        box.addView(art,new LinearLayout.LayoutParams(-1,host.dp(190)));
+        art.setOnClickListener(v->workspace());
+        TextView greeting=text("嗨，今天想聊什么？");
+        greeting.setTextSize(22);
+        greeting.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        greeting.setTextColor(0xff213465);
+        greeting.setGravity(Gravity.CENTER);
+        box.addView(greeting);
+        TextView sub=caption("也可以把手头的事交给我");
+        sub.setGravity(Gravity.CENTER);
+        box.addView(sub);
+        LinearLayout quick=new LinearLayout(host);
+        quick.setGravity(Gravity.CENTER);
+        box.addView(quick,new LinearLayout.LayoutParams(-1,host.dp(72)));
+        for(int i:new int[]{0,1,2}) {
+            Button b=button(names[i]);
+            b.setBackground(shape(0xffffffff,20));
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);
+            lp.setMargins(host.dp(4),host.dp(12),host.dp(4),0);
+            quick.addView(b,lp);
+            b.setOnClickListener(v->pick(i));
+        }
+    }
+    private final String[] names={"做分析","查论文","写代码","修改源码","电脑编程","电脑补丁","开发进度","调整性格","创建技能","使用技能","技能列表","回退技能"};
+    private final String[] commands={"工作 ","论文简报：","写程序 ","开发自己 ","电脑开发 ","电脑开发 ","开发进度","调整性格 ","创建技能 ","使用技能 ","技能列表","回退技能 "};
+    private final String[] hints={"描述问题和目标","输入论文关键词","描述想要的 Python 工具","模块名.py 和修改要求","描述要交给 Codex 的需求","模块名.py 和修改要求","","希望我怎样和你聊天？","技能名 和用途","技能名 和内容","","要回退的技能名称"};
+    private void pick(int i) {
+        if (hints[i].isEmpty()) direct(commands[i]);
+        else choose(names[i],commands[i],hints[i]);
+    }
     private void workspace() {
-        String[] names = {"生成 Python 脚本","修改 Mori 源码 · 生成补丁","论文检索 · Word 简报","创建文本技能","使用已启用的技能","查看技能列表","回退技能","开发帮助","工作助手 · 深入分析","调整生活助手性格","电脑开发 · Python","电脑开发 · 项目补丁","开发进度","追加要求","批准交付","取消开发","重试开发"};
-        String[] drafts = {"写程序 写一个倒计时工具","开发自己 research.py 把检索数量改成 5","论文简报：visual odometry","创建技能 周报 把笔记整理成周报","使用技能 周报 今天完成了测试","技能列表","回退技能 周报","开发帮助","工作 分析这个方案的风险","调整性格 聊天简短自然，少些套话","电脑开发 写一个倒计时工具","电脑开发 research.py 把检索数量改成 5","开发进度","追加要求 1 添加注释","批准交付 1","取消开发 1","重试开发 1"};
-        new android.app.AlertDialog.Builder(host).setTitle("工作台  ·  选择后可编辑")
-            .setItems(names,(d,i) -> {
-                Runnable fill = () -> {
-                    compose.setText(drafts[i]);
-                    compose.requestFocus();
-                    int start = drafts[i].indexOf(' ');
-                    if (i==2) start = 4;
-                    compose.setSelection(start<0 ? drafts[i].length() : start+1,drafts[i].length());
-                };
-                if (compose.length()==0) fill.run();
-                else new android.app.AlertDialog.Builder(host).setMessage("用任务示例替换当前草稿？")
-                    .setPositiveButton("替换",(a,b)->fill.run()).setNegativeButton("保留",null).show();
-            }).setNegativeButton("取消",null).show();
+        android.app.Dialog sheet=new android.app.Dialog(host);
+        sheet.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE);
+        android.widget.ScrollView scroll=new android.widget.ScrollView(host);
+        LinearLayout body=new LinearLayout(host);
+        body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(host.dp(20),0,host.dp(20),host.dp(22));
+        body.setBackground(shape(0xfff2f4ff,24));
+        scroll.addView(body);
+        int[] edges={0,4,7,12};
+        for(int g=0;g<3;g++) {
+            body.addView(caption(new String[]{"日常工作","我的电脑  ·  需要开发令牌","个性与技能"}[g]));
+            LinearLayout line=null;
+            for(int i=edges[g];i<edges[g+1];i++){
+                if((i-edges[g])%3==0){ line=new LinearLayout(host); body.addView(line); }
+                final int index=i;
+                Button b=button(names[i]);
+                b.setBackground(shape(0xffffffff,14));
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);
+                lp.setMargins(5,6,5,6);
+                line.addView(b,lp);
+                b.setOnClickListener(v->{sheet.dismiss();pick(index);});
+            }
+        }
+        sheet.setContentView(scroll);
+        sheet.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
+        sheet.getWindow().setGravity(Gravity.BOTTOM);
+        sheet.show();
+        sheet.getWindow().setLayout(Math.min(host.dp(500),host.getResources().getDisplayMetrics().widthPixels),-2);
     }
     private TextView caption(String value) {
         TextView t = text(value);
-        t.setTextColor(0xff355378);
+        t.setTextColor(0xff47557f);
         t.setTextSize(15);
         t.setPadding(0,host.dp(18),0,host.dp(8));
         return t;
@@ -435,8 +571,13 @@ final class MobileChat {
         d.setCornerRadius(host.dp(radius));
         return d;
     }
+    private void icon(Button b,int type) {
+        b.setText("");
+        b.setPadding(host.dp(13),0,host.dp(13),0);
+        b.setCompoundDrawables(new Ink(host,type),null,null,null);
+    }
     private void primary(Button b) {
-        b.setBackground(shape(0xff325ed8,16));
+        b.setBackground(shape(0xff495cb1,16));
         b.setTextColor(0xffffffff);
     }
     private Button button(String value) {
@@ -447,7 +588,7 @@ final class MobileChat {
         b.setMinimumHeight(host.dp(48));
         b.setTextSize(15);
         b.setPadding(host.dp(10),0,host.dp(10),0);
-        b.setTextColor(0xff315cad);
+        b.setTextColor(0xff334784);
         b.setBackgroundResource(android.R.drawable.list_selector_background);
         return b;
     }
