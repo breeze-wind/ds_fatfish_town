@@ -255,3 +255,6 @@ Codex updated prior e9cc3d8 Android voice/chat and backend ai/development/resear
 
 ## e68f7b3 · 0.2.2 personal worker
 Codex extended 6244643 mobile.py, service.py, Android MobileChat.java and README with node.py, scripts/mori_node.py and tests/test_node.py. 49 unittest cases passed (socket warning). ECS deployed after backup. Real HTTPS test ordinary token 403, owner queued square, Windows Codex completed, test job 1 approved and downloaded 31 bytes, compile passed. Separate local Codex research.py patch passed git apply --check. Gradle debug 9 / 0.2.2 installed and launched on MuMu. APK hash matched ECS. Manual Windows launchers, no login autostart. Next agent test physical phone and extend preview and isolated runtime testing. No generated code execution or deployment.
+
+## 7d38b06 Android 0.3.1
+Codex updated 6e7ad08 Android chat, build and activity with Cove.java, service.py and tests/test_download.py. Isolated file streaming with eight slots. 50 unittest cases passed with socket ResourceWarning. Deployed ECS chat returned 200 three times during stalled download. Gradle debug 11, MuMu landscape preview and APK signature verified, server hash matched. Next agent verify physical portrait and live task controls. GitHub fetch timed out twice.
