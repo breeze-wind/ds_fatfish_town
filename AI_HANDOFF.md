@@ -246,3 +246,6 @@ Codex extended prior Mori service.py from 17a99db with research.py, tests/test_r
 
 ## 79dc1ba mobile development
 Codex extended prior 42a80ef service.py and research.py with development.py, README and tests/test_development.py. Authenticated chat can create Python artifacts, propose single replacements on five public modules and activate versioned text prompts. No generated code execution. python -m unittest discover -s tests passed 44 with socket ResourceWarning. ECS isolated model produced a 485 byte script, 472 byte patch changing rows to 5, and activated and used a temporary weekly skill. Live backend updated, help function and authenticated chat GET passed. Handset untested. Next agent should add isolated patch checks and task persistence.
+
+## Android 0.2.0 · dc3e98f
+Codex revised prior MainActivity, MobileChat, PetPortrait, manifest and android/README.md. Guided setup, preview, workspace drafts, polling and voice panel. Offline Gradle assembleDebug with moriVersionCode=7 moriVersionName=0.2.0 passed. MuMu 0 cold start, preview and task menu verified. Same signer as 0.1.5. ECS APK HTTPS download SHA256 matched 906700716D5AF7D5FDB24172F98C977AFFFCB95AAB74A9D3AFC102200FE80B00. Saved credential GET 200. Backend unchanged. Next agent test portrait phone keyboard, voice and polling with live tasks.
