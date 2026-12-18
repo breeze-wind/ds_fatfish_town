@@ -191,3 +191,6 @@ Codex updated 6e7ad08 Android chat, build and activity with Cove.java, service.p
 
 ## 46c2c34 · Natural task requests
 Codex updated prior 7d38b06 service.py with intent.py, tests/test_intent.py and README. Replaced fixed delegation prefix with bounded suggestions and follow-up handling. 54 unittest tests passed. ECS temporary session clarified a script request, delivered .py and .txt and resumed casual chat. Live backend deployed, authenticated GET 200. No APK change. Next agent evaluate false triggers on conversational queries and context switches. GitHub fetch timed out.
+
+## 9631e1b mobile activity
+Codex extended ed1d55f node.py, service.py, MobileChat.java, README and tests/test_watch.py. Event-driven SQLite tracking for private developer tasks. 58 tests passed with socket warning. ECS updated, temporary task monitored through approval and delivery, heartbeat age 1s. Android debug 0.3.2 installed, MuMu preview panel opened. APK hash matched. Next agent test authenticated physical phone and add notification delivery. No OS push yet.
