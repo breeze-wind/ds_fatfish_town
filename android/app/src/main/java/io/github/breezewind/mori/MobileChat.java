@@ -405,8 +405,8 @@ final class MobileChat {
             .hideSoftInputFromWindow(token.getWindowToken(),0);
     }
     private void workspace() {
-        String[] names = {"生成 Python 脚本","修改 Mori 源码 · 生成补丁","论文检索 · Word 简报","创建文本技能","使用已启用的技能","查看技能列表","回退技能","开发帮助"};
-        String[] drafts = {"写程序 写一个倒计时工具","开发自己 research.py 把检索数量改成 5","论文简报：visual odometry","创建技能 周报 把笔记整理成周报","使用技能 周报 今天完成了测试","技能列表","回退技能 周报","开发帮助"};
+        String[] names = {"生成 Python 脚本","修改 Mori 源码 · 生成补丁","论文检索 · Word 简报","创建文本技能","使用已启用的技能","查看技能列表","回退技能","开发帮助","工作助手 · 深入分析","调整生活助手性格"};
+        String[] drafts = {"写程序 写一个倒计时工具","开发自己 research.py 把检索数量改成 5","论文简报：visual odometry","创建技能 周报 把笔记整理成周报","使用技能 周报 今天完成了测试","技能列表","回退技能 周报","开发帮助","工作 分析这个方案的风险","调整性格 聊天简短自然，少些套话"};
         new android.app.AlertDialog.Builder(host).setTitle("工作台  ·  选择后可编辑")
             .setItems(names,(d,i) -> {
                 Runnable fill = () -> {

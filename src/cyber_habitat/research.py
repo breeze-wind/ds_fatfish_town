@@ -51,7 +51,7 @@ class Research:
         if server.model.offline_only:
             raise ValueError("离线模式无法检索论文。")
         self.stage = "正在检索 Crossref"
-        self.pending = (message, self.pool.submit(self.build, server.model, server.mobile.root, match[1]))
+        self.pending = (message, self.pool.submit(self.build, server.model.for_work(), server.mobile.root, match[1]))
         return True
 
     def build(self, model, root, topic):

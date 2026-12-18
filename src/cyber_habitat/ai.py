@@ -126,6 +126,15 @@ class OpenAICompatibleModel:
             if sdk_local and parsed.port == 18899:
                 raise ValueError("Our Free Model gateway cannot be used as local inference")
 
+    def for_work(self):
+        from copy import copy
+        worker = copy(self)
+        worker.working = True
+        worker.free_socket = None
+        if worker.base_url == "https://api.deepseek.com":
+            worker.model = os.environ.get("HABITAT_WORK_MODEL") or self.model
+        return worker
+
     def _read_saved_key(self) -> str:
         try:
             for line in self.config_path.read_text(encoding="utf-8").splitlines():
@@ -219,12 +228,14 @@ class OpenAICompatibleModel:
                 raise ModelUnavailable(str(exc)) from exc
         url = self.base_url + "/chat/completions"
         request_body: dict[str, object] = {"model": self.model, "messages": messages,
-                                           "stream": False, "max_tokens": 350}
+                                           "stream": False, "max_tokens": 4096 if getattr(self, "working", False) else 350}
         if self.base_url == "https://api.deepseek.com":
             request_body["thinking"] = {"type": "disabled"}
             request_body["temperature"] = 0.7 if json_mode else 1.3
         else:
             request_body["temperature"] = 0.7
+        if getattr(self, "working", False):
+            request_body["temperature"] = 0.25
         if json_mode:
             request_body["response_format"] = {"type": "json_object"}
         payload = json.dumps(request_body).encode("utf-8")
@@ -248,7 +259,7 @@ class OpenAICompatibleModel:
             raise ModelUnavailable("AI model response is invalid") from exc
         if not isinstance(content, str) or not content.strip():
             raise ModelUnavailable("AI model returned no text")
-        return content.strip()[:2000]
+        return content.strip()[:16000 if getattr(self, "working", False) else 2000]
 
 
 def conversation_prompt(name: str, state: dict[str, int],

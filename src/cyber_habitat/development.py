@@ -25,6 +25,9 @@ def generate(model, system, task):
 
 
 def develop(model, root, mode, task):
+    if mode == "工作":
+        answer = generate(model, "你是严谨的工作助手。先给结论和依据，标出不确定性，检查约束和计算。不虚构检索、执行或文件。", task)
+        return publish(root, ".txt", answer), answer[:600] + "\n完整答复见附件。"
     if mode == "写程序":
         code = generate(model, "只输出完整简短的 Python 3 标准库脚本，不要 Markdown。", task) + "\n"
         compile(code, "main.py", "exec")
@@ -48,7 +51,7 @@ def develop(model, root, mode, task):
         return publish(root, ".patch", patch), f"{name} 修改后语法检查通过。补丁待审阅，线上代码未改动。"
     if mode == "创建技能":
         name, _, goal = task.partition(" ")
-        prompt = generate(model, "只写一个可复用的文本处理提示词，说明输入、步骤、输出格式。限300字，不调用工具。", goal)
+        prompt = generate(model, "只输出日常聊天的语气和表达习惯，限120字，不改变权限或身份。" if name == "生活风格" else "只写一个可复用的文本处理提示词，说明输入、步骤、输出格式。限300字，不调用工具。", goal)
         if not 1 <= len(prompt) <= 700:
             raise ValueError("invalid prompt")
         folder = root / ".skills"
@@ -85,7 +88,7 @@ def control(root, message):
             return "找不到此草稿。"
         name, prompt = json.loads((folder / key).read_text(encoding="utf8"))
         data[name] = (data.get(name, []) + [prompt])[-10:]
-        reply = f"已启用。发送「使用技能 {name} 你的内容」。"
+        reply = "已更新生活风格。可发送「回退技能 生活风格」。" if name == "生活风格" else f"已启用。发送「使用技能 {name} 你的内容」。"
     else:
         if key not in data:
             return "没有这个技能。"
@@ -108,14 +111,22 @@ def route(server, message):
     if reply:
         server.store.record_exchange(server.mobile.resident_id, message, reply)
         return True
-    match = re.fullmatch(r"(写程序|开发自己|创建技能|使用技能)[ ：:]+(.+)", message, re.S)
+    for prefix, target in (("帮我写个程序", "写程序 "), ("帮我写一个程序", "写程序 "),
+                           ("交给工作助手", "工作 "), ("调整性格", "创建技能 生活风格 "),
+                           ("帮我查一下论文", "论文简报 ")):
+        if message.startswith(prefix) and message[len(prefix):].strip(" ：:，"):
+            message = target + message[len(prefix):].strip(" ：:，")
+            if target.startswith("论文"):
+                return job.submit(server, message)
+            break
+    match = re.fullmatch(r"(工作|写程序|开发自己|创建技能|使用技能)[ ：:]+(.+)", message, re.S)
     if not match:
         return False
     mode, task = match.groups()
     if job.pending:
         raise ValueError("正在处理上一个任务。")
     name, _, detail = task.partition(" ")
-    if mode != "写程序" and (not detail.strip() or not re.fullmatch(NAME + r"(?:\.py)?", name)):
+    if mode not in ("工作", "写程序") and (not detail.strip() or not re.fullmatch(NAME + r"(?:\.py)?", name)):
         raise ValueError("请发送「开发帮助」查看格式。")
     if mode == "开发自己" and name not in SOURCES:
         raise ValueError("可修改模块 " + "、".join(sorted(SOURCES)))
@@ -124,5 +135,5 @@ def route(server, message):
     if mode == "使用技能" and name not in history(root):
         raise ValueError("请先创建并启用该技能。")
     job.stage = "正在处理" + mode + "任务"
-    job.pending = (message, job.pool.submit(develop, server.model, root, mode, task))
+    job.pending = (message, job.pool.submit(develop, server.model.for_work(), root, mode, task))
     return True

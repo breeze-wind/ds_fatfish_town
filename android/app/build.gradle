@@ -19,10 +19,12 @@ android {
 
 tasks.register('copyMoriArt', Copy) {
     from rootProject.file('../src/cyber_habitat/mori.webp')
+    from(rootProject.file('../work/asr/vosk-model-small-cn-0.22')) { into 'vosk-model-small-cn-0.22' }
     into layout.buildDirectory.dir('moriAssets')
 }
 tasks.named('preBuild').configure { dependsOn 'copyMoriArt' }
 
 dependencies {
+    implementation files('../../work/asr/vosk-android-0.3.47.aar','../../work/asr/jna-5.13.0.aar')
     implementation 'androidx.core:core:1.13.1'
 }

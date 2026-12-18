@@ -35,6 +35,7 @@ final class VoiceChat {
     private final TextView state;
     private final Button stop;
     private SpeechRecognizer recognizer;
+    private final LocalSpeech local;
     private TextToSpeech tts;
     private boolean speakingReady, listening, busy, closed, requestedPermission, voiceTurn;
     private String utterance;
@@ -42,11 +43,12 @@ final class VoiceChat {
 
     VoiceChat(MainActivity host, LinearLayout root, EditText compose, Runnable send, Runnable activityChanged) {
         this.host = host;
+        local = new LocalSpeech(host);
         this.compose = compose;
         this.send = send;
         this.activityChanged = activityChanged;
         state = new TextView(host);
-        state.setText("语音会在你和大肥鱼之间轮流进行。");
+        state.setText("默认内置中文识别，音频留在手机，识别文字会发送。");
         root.addView(state);
         LinearLayout controls = new LinearLayout(host);
         root.addView(controls);
@@ -75,7 +77,7 @@ final class VoiceChat {
                 finishing = true;
                 refreshControls();
                 state.setText("正在完成识别…");
-                if (recognizer != null) recognizer.stopListening();
+                if (recognizer != null) recognizer.stopListening(); else local.stop();
             } else {
                 begin(Mode.CONTINUOUS);
             }
@@ -136,15 +138,9 @@ final class VoiceChat {
         }
         destroyRecognizer();
         stopSpeaking();
-        boolean onDevice = !systemVoice && Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(host);
-        if (!onDevice && !systemVoice) {
-            endVoice();
-            state.setText("手机未提供本机语音识别。可安装离线语音组件，或自行允许系统语音联网。");
-            return;
-        }
-        if (!onDevice && !SpeechRecognizer.isRecognitionAvailable(host)) {
-            endVoice();
-            state.setText("此手机没有可用的系统语音识别服务，仍可打字。");
+        boolean onDevice = false;
+        if (!systemVoice || !SpeechRecognizer.isRecognitionAvailable(host)) {
+            localStart();
             return;
         }
         try {
@@ -166,8 +162,8 @@ final class VoiceChat {
                 }
                 @Override public void onError(int error) {
                     if (recognizer != active || !listening) return;
-                    endVoice();
-                    state.setText("没听清或语音服务不可用，请重试。");
+                    finishListening();
+                    localStart();
                 }
                 @Override public void onResults(Bundle result) {
                     if (recognizer != active || !listening) return;
@@ -204,9 +200,35 @@ final class VoiceChat {
             intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, onDevice);
             active.startListening(intent);
         } catch (RuntimeException e) {
-            endVoice();
-            state.setText("语音识别暂不可用，可以继续打字。");
+            destroyRecognizer();
+            localStart();
         }
+    }
+
+    private void localStart() {
+        original = compose.getText().toString();
+        listening = true;
+        finishing = true;
+        refreshControls();
+        activityChanged.run();
+        state.setText("正在加载内置中文语音…");
+        local.start(() -> {
+            finishing = false;
+            refreshControls();
+            state.setText("正在听 · 内置中文识别");
+        }, (words,error) -> {
+            finishListening();
+            if (words.isEmpty() || busy) {
+                endVoice();
+                state.setText(error.isEmpty() ? "未识别到语音，请再试一次。" : error);
+                return;
+            }
+            compose.setText(words);
+            voiceTurn = true;
+            state.setText("已识别，正在发送…");
+            send.run();
+            voiceTurn = false;
+        });
     }
 
     void permissionResult(boolean granted) {
@@ -234,6 +256,7 @@ final class VoiceChat {
     }
 
     private void finishListening() {
+        local.cancel();
         listening = false;
         finishing = false;
         destroyRecognizer();
@@ -337,6 +360,7 @@ final class VoiceChat {
     void close() {
         closed = true;
         endVoice();
+        local.close();
         if (tts != null) tts.shutdown();
     }
 }

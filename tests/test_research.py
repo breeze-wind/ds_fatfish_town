@@ -18,7 +18,7 @@ class ResearchTest(unittest.TestCase):
             server.mobile.secret = "x" * 32
             server.mobile.resident_id = "demo"
             server.model.offline_only = False
-            server.model.complete.return_value = "<test>"
+            server.model.for_work.return_value.complete.return_value = "<test>"
             job = Research()
             self.assertFalse(job.submit(server, "你好"))
             job.submit(server, "论文简报：SLAM")

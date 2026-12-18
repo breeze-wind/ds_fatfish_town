@@ -59,3 +59,6 @@ powershell -NoProfile -File scripts/build_mori_android_preview.ps1 -Gradle '你�
 
 ## 安卓 0.2.0
 覆盖安装后沿用已保存的连接。首次使用填完整 HTTPS 地址和手机专用令牌，点「连接并进入聊天」。地址不带 /mobile/chat。也可点「先看看工作台」预览。设置内可更换连接、管理备忘和更新。工作台选择任务后编辑示例再发送，保持聊天页打开时约每四秒检查任务。语音或切后台中断刷新时可点顶部刷新。
+
+## 0.2.1 语音
+构建前运行 python scripts/prepare_android_voice.py，校验并展开 Vosk small-cn 0.22、vosk-android 0.3.47 和 JNA 5.13.0。Gradle 属性 moriVersionCode=8，moriVersionName=0.2.1。默认内置中文识别，联网选项允许系统语音服务处理音频，系统识别出错后重新使用内置引擎。聊天发送识别文字。朗读需系统中文 TTS。
