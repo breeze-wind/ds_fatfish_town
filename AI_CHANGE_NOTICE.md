@@ -194,3 +194,6 @@ Codex updated prior 7d38b06 service.py with intent.py, tests/test_intent.py and 
 
 ## 9631e1b mobile activity
 Codex extended ed1d55f node.py, service.py, MobileChat.java, README and tests/test_watch.py. Event-driven SQLite tracking for private developer tasks. 58 tests passed with socket warning. ECS updated, temporary task monitored through approval and delivery, heartbeat age 1s. Android debug 0.3.2 installed, MuMu preview panel opened. APK hash matched. Next agent test authenticated physical phone and add notification delivery. No OS push yet.
+
+## cbccdff mobile timeline
+Codex extended 9631e1b MobileChat.java, node.py and tests/test_watch.py. Show responsible party and last five transitions per job by insertion order with an SQLite index. 59 tests passed with a socket warning. ECS updated and isolated queue checked, HTTP 200. Debug 0.3.3 installed on MuMu and preview panel opened. APK hashes matched and HTTPS range returned 206. Next agent verify authenticated cards on physical phone and notifications. No OS push.
