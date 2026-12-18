@@ -179,3 +179,6 @@ Codex extended prior 42a80ef service.py and research.py with development.py, REA
 
 ## Android 0.2.0 · dc3e98f
 Codex revised prior MainActivity, MobileChat, PetPortrait, manifest and android/README.md. Guided setup, preview, workspace drafts, polling and voice panel. Offline Gradle assembleDebug with moriVersionCode=7 moriVersionName=0.2.0 passed. MuMu 0 cold start, preview and task menu verified. Same signer as 0.1.5. ECS APK HTTPS download SHA256 matched 906700716D5AF7D5FDB24172F98C977AFFFCB95AAB74A9D3AFC102200FE80B00. Saved credential GET 200. Backend unchanged. Next agent test portrait phone keyboard, voice and polling with live tasks.
+
+## 2f12610 Android 0.2.1 and worker routing
+Codex updated prior e9cc3d8 Android voice/chat and backend ai/development/research/service. See git show for paths. python scripts/prepare_android_voice.py and Gradle assembleDebug passed. MuMu install and APK Vosk decoder verified on synthetic Mandarin, not live mic or TTS. python -m unittest discover -s tests passed 46 with socket warning. ECS isolated worker arithmetic, style activation and rollback passed. Backend deployed, chat 200, APK hash matched and HTTPS range 206. Next agent test real mic, TTS, delegation quality and long work output.
