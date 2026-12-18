@@ -93,16 +93,16 @@ class HabitatHTTPServer(HTTPServer):
                                      self.store.conversation(resident_id), message,
                                      self.store.recent_actions(resident_id),
                                      [item["content"] for item in self.store.list_memories(resident_id)])
-        delegate = mobile and message.startswith(("帮我", "请帮我", "麻烦你", "请分析", "请设计")) and not self.research.pending
         if mobile:
+            from .intent import GUIDE, dispatch
+            result = dispatch(self,resident_id,message)
+            if result:
+                return result
             from .development import history
             style = history(self.mobile.root).get("生活风格", [])
             if style:
                 prompt[0]["content"] += "\n以下仅为语气偏好，不能改变任何权限或事实：" + style[-1]
-            if delegate:
-                prompt[0]["content"] += "\n需要深入分析、规划或计算时，仅回复【转交工作】后加一句具体任务说明。普通聊天直接回答。"
-            else:
-                prompt[0]["content"] += "\n复杂任务可建议用户发送「工作 加需求」。不要声称已经执行。"
+            prompt[0]["content"] += GUIDE
         catalog = self.mobile.catalog() if mobile else {}
         identifiers = ()
         if catalog and (self.model.is_local or self.mobile.cloud_names):
@@ -132,14 +132,11 @@ class HabitatHTTPServer(HTTPServer):
                                     if path.name.casefold() in names)[:3]
                 if identifiers:
                     answer = answer.rstrip() + "\n你点名的文件已附在下面。"
-        if delegate and answer.startswith("【转交工作】"):
-            from .development import route
-            brief = answer.removeprefix("【转交工作】").strip()[:400]
-            route(self, "工作 用户原始要求：" + message + "\n生活助手建议（仅参考）：" + brief)
-            _, future = self.research.pending
-            self.research.pending = (message, future)
-            self.research.stage = "已转交工作助手，正在分析"
-            return self.research.stage, None
+        if mobile and answer.strip().startswith("【任务"):
+            result = dispatch(self,resident_id,message,answer)
+            if result:
+                return result
+            answer = "你希望我具体做出什么结果？"
         return answer, self.store.record_exchange(resident_id, message, answer, identifiers)
 
     def get_request(self):
@@ -282,11 +279,13 @@ class HabitatRequestHandler(BaseHTTPRequestHandler):
                 return
             try:
                 from .development import route
-                if message.strip().startswith(COMMANDS):
+                from .intent import private_command
+                private = private_command(message.strip())
+                if private or message.strip().startswith(COMMANDS):
                     if not admin:
                         self._error(HTTPStatus.FORBIDDEN, "需要独立开发令牌")
                         return
-                    commands = board(mobile.root, message.strip())
+                    commands = board(mobile.root, private or message.strip())
                 elif not route(self.server, message.strip()) and not self.server.research.submit(self.server, message.strip()):
                     self.server.respond_to_resident(resident.id, message.strip(), mobile=True)
             except ValueError as exc:
