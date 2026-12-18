@@ -41,42 +41,28 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         SharedPreferences notes = getSharedPreferences("mori-local", MODE_PRIVATE);
-        NestedScrollView scroll = new NestedScrollView(this);
-        scroll.setFillViewport(true);
-        LinearLayout content = new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(24), dp(36), dp(24), dp(24));
-        scroll.setOnApplyWindowInsetsListener((view, insets) -> {
+        LinearLayout conversation = new LinearLayout(this);
+        conversation.setOrientation(LinearLayout.VERTICAL);
+        conversation.setBackgroundColor(0xfff2f6fb);
+        getWindow().setStatusBarColor(0xfff2f6fb);
+        getWindow().setNavigationBarColor(0xfff2f6fb);
+        getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        conversation.setPadding(dp(16), dp(10), dp(16), dp(8));
+        conversation.setOnApplyWindowInsetsListener((v, insets) -> {
             if (android.os.Build.VERSION.SDK_INT >= 30) {
-                android.graphics.Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-                content.setPadding(dp(24) + bars.left, dp(20) + bars.top,
-                                   dp(24) + bars.right, dp(24) + bars.bottom);
+                android.graphics.Insets b = insets.getInsets(WindowInsets.Type.systemBars() |
+                    WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                v.setPadding(dp(16)+b.left, dp(8)+b.top, dp(16)+b.right, dp(6)+b.bottom);
             }
             return insets;
         });
-        content.setBackgroundColor(0xfff3effa);
-        scroll.addView(content);
-        setContentView(scroll);
-
-        TextView title = new TextView(this);
-        title.setText("Mori · 大肥鱼");
-        title.setTextSize(30);
-        title.setTextColor(0xff2f2341);
-        content.addView(title);
+        setContentView(conversation);
         PetPortrait portrait = new PetPortrait(this);
-        content.addView(portrait);
-        LinearLayout conversation = new LinearLayout(this);
-        conversation.setOrientation(LinearLayout.VERTICAL);
-        content.addView(conversation);
-
-        Button toolsButton = button(content, "备忘、文件和更新");
+        NestedScrollView scroll = new NestedScrollView(this);
         LinearLayout tools = new LinearLayout(this);
         tools.setOrientation(LinearLayout.VERTICAL);
-        tools.setVisibility(View.GONE);
-        content.addView(tools);
-        toolsButton.setOnClickListener(view ->
-            tools.setVisibility(tools.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE));
-
+        tools.setPadding(dp(20), dp(12), dp(20), dp(16));
+        scroll.addView(tools);
         status = new TextView(this);
         status.setTextColor(0xff4e4266);
         status.setGravity(Gravity.CENTER);
@@ -130,7 +116,7 @@ public final class MainActivity extends Activity {
         fileTools.setOrientation(LinearLayout.VERTICAL);
         tools.addView(fileTools);
         attachments = new Attachments(this, fileTools);
-        chat = new MobileChat(this, conversation, attachments, portrait);
+        chat = new MobileChat(this, conversation, attachments, portrait, scroll);
     }
 
     @Override protected void onResume() {

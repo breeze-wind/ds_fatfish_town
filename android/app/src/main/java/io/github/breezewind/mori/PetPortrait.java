@@ -34,10 +34,10 @@ final class PetPortrait extends LinearLayout {
         setOrientation(VERTICAL);
         setGravity(Gravity.CENTER);
         GradientDrawable background = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-            new int[]{0xffe6ddf8, 0xffecf7fa});
+            new int[]{0xffdae6ff, 0xffecf7fa});
         background.setCornerRadius(host.dp(24));
         setBackground(background);
-        setPadding(host.dp(12), host.dp(10), host.dp(12), host.dp(12));
+        setPadding(0,0,0,0);
 
         portrait = new ImageView(host);
         try (InputStream art = host.getAssets().open("mori.webp")) {
@@ -45,11 +45,12 @@ final class PetPortrait extends LinearLayout {
         } catch (IOException ignored) { }
         portrait.setScaleType(ImageView.ScaleType.FIT_CENTER);
         portrait.setContentDescription("大肥鱼，点一下打招呼");
-        addView(portrait, new LayoutParams(-1, host.dp(172)));
+        addView(portrait, new LayoutParams(-1, host.dp(52)));
         status = new TextView(host);
         status.setTextColor(0xff564270);
         status.setTextSize(14);
         status.setText(mood.label);
+        status.setVisibility(GONE);
         addView(status);
         portrait.setOnClickListener(view -> {
             if (mood == Mood.IDLE) {

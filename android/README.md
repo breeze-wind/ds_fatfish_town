@@ -56,3 +56,6 @@ powershell -NoProfile -File scripts/build_mori_android_preview.ps1 -Gradle '你�
 4. 再选 v1 安装包，应在打开系统安装器前提示版本号较低。
 
 构建工具也可使用 `:app:assembleDebug -PmoriVersionCode=3 -PmoriVersionName=0.1.2 -PmoriFocusTimer=true` 生成当前聊天附件版。后续还需真机验证，以及把 DSH 构建工件接入现有附件目录；APK 更新仍由用户点击文件卡启动。Android 应用更新条件见 [Android 官方文档](https://developer.android.com/google/play/app-updates)。
+
+## 安卓 0.2.0
+覆盖安装后沿用已保存的连接。首次使用填完整 HTTPS 地址和手机专用令牌，点「连接并进入聊天」。地址不带 /mobile/chat。也可点「先看看工作台」预览。设置内可更换连接、管理备忘和更新。工作台选择任务后编辑示例再发送，保持聊天页打开时约每四秒检查任务。语音或切后台中断刷新时可点顶部刷新。
