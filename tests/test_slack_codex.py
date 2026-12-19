@@ -63,3 +63,19 @@ class SlackTests(unittest.TestCase):
         self.bridge.receive(message())
         self.assertIn("未排队",self.posts[-1])
         self.assertFalse(self.calls)
+
+
+@unittest.skipUnless(__import__("os").name=="nt","Windows DPAPI")
+class SavedLoginTests(unittest.TestCase):
+    def test_replace_and_tamper(self):
+        from scripts.slack_codex import save_login, load_login
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder)/"login.dpapi"
+            for value in ("dummy-secret-one","dummy-secret-two"):
+                login = ["member",value,"dummy-bot"]
+                save_login(path,login)
+                self.assertNotIn(value.encode(),path.read_bytes())
+                self.assertEqual(load_login(path),login)
+            path.write_bytes(path.read_bytes()[:25])
+            with self.assertRaises(OSError):
+                load_login(path)

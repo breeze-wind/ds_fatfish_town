@@ -287,10 +287,10 @@ Linux 手机后端仅在挂载 /data/mori-free.sock 且配置 DeepSeek 官方接
 
 1. 在 https://api.slack.com/apps 选择 Create New App → From a manifest，选自己的工作区，粘贴 docs/slack-app.json 的完整 JSON。确认应用仅订阅机器人私信，权限为 im:history 和 chat:write。
 2. 在 Basic Information → App-Level Tokens 创建带 connections:write 的令牌。在 Install App 安装到工作区，去 OAuth & Permissions 找 Bot User OAuth Token。
-3. Windows 使用 Python 3.11+、Git 和已登录的 Codex CLI。双击 Start-Slack.cmd，核对个人资料中的成员 ID，依次输入 xapp 和 xoxb 令牌。输入隐藏，不存盘。保持电脑在线和窗口开启。不要把令牌发进聊天。
+3. Windows 使用 Python 3.11+、Git 和已登录的 Codex CLI。双击 Start-Slack.cmd，核对个人资料中的成员 ID，依次输入 xapp 和 xoxb 令牌。输入隐藏，连接成功后由 Windows DPAPI 按当前用户加密保存在 %LOCALAPPDATA%\MoriSlack\login.dpapi。下次自动读取。同一 Windows 用户下的程序仍可能解密。保持电脑在线和窗口开启。不要把令牌发进聊天。
 4. 私信 Mori Codex 发送「进度」，再尝试「开发 给测试目录补一条单元测试」。同一线程继续用「开发 」前缀，沿用文件副本，每次是新的 Codex 会话。仅接受配置成员的纯文本私信，忙时拒绝新任务，单次限时 20 分钟。
 5. 工作目录在 %LOCALAPPDATA%\MoriSlack 下，任务编号对应目录中的 source 是本机 HEAD 的已提交文件副本，不含未跟踪模型或构建工具。revision 记录基线，last.txt 和 run.log 为本机结果，注意保护。文件变化数排除缓存、构建目录和符号链接。自行检查后合并。手机消息会交给 Codex，结果摘要回传 Slack，敏感词过滤不保证拦截所有隐私信息。仅使用可信工作区，勿提交敏感任务。
 
 ### Slack 自检
 
-机器人私信中的普通用户指令仍然使用「开发 」前缀。ChatGPT 连接器代发的带应用标记的消息仅支持独立发送「语音自检」，会执行固定的只读源码检查。不会从代发消息提取自定义任务。修改桥接后需要关闭旧窗口，再运行 Start-Slack.cmd，令牌仅驻留本次进程。
+机器人私信中的普通用户指令仍然使用「开发 」前缀。ChatGPT 连接器代发的带应用标记的消息仅支持独立发送「语音自检」，会执行固定的只读源码检查。不会从代发消息提取自定义任务。修改桥接后需要关闭旧窗口，再运行 Start-Slack.cmd。使用 Start-Slack.cmd --reset 重新配置，Start-Slack.cmd --forget 清除保存的配置。清除不会撤销 Slack 令牌或断开已启动的进程。

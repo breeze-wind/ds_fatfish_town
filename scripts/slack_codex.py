@@ -1,4 +1,7 @@
 """Private Slack DM -> local Codex. No HTTP listener or automatic merge."""
+import ctypes
+import json
+import tempfile
 import hashlib
 import getpass
 import os
@@ -166,6 +169,40 @@ class Bridge:
         self.post(channel,thread,reply)
 
 
+def protect(data, decrypt=False):
+    """Windows DPAPI, current user scope, no interactive OS prompts."""
+    from ctypes import wintypes
+    class Blob(ctypes.Structure):
+        _fields_ = [("size", wintypes.DWORD), ("ptr", ctypes.c_void_p)]
+    buffer = ctypes.create_string_buffer(data)
+    source = Blob(len(data), ctypes.addressof(buffer))
+    dest = Blob()
+    api = ctypes.WinDLL("crypt32", use_last_error=True)
+    call = api.CryptUnprotectData if decrypt else api.CryptProtectData
+    if not call(ctypes.byref(source), None, None, None, None, 1, ctypes.byref(dest)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    try:
+        return ctypes.string_at(dest.ptr, dest.size)
+    finally:
+        ctypes.memset(dest.ptr, 0, dest.size)
+        ctypes.windll.kernel32.LocalFree(ctypes.c_void_p(dest.ptr))
+
+
+def save_login(path, login):
+    encrypted = protect(json.dumps(login).encode())
+    path.parent.mkdir(exist_ok=True, parents=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
+        tmp.write(encrypted)
+    try:
+        os.replace(tmp.name, path)
+    finally:
+        Path(tmp.name).unlink(missing_ok=True)
+
+
+def load_login(path):
+    return json.loads(protect(path.read_bytes(), decrypt=True))
+
+
 def main():
     from slack_sdk import WebClient
     from slack_sdk.socket_mode import SocketModeClient
@@ -173,11 +210,24 @@ def main():
     owner = os.environ.pop("MORI_SLACK_OWNER","").strip()
     app = os.environ.pop("MORI_SLACK_APP","").strip()
     bot = os.environ.pop("MORI_SLACK_BOT","").strip()
-    if "--setup" in sys.argv:
+    path = DATA / "login.dpapi"
+    if "--forget" in sys.argv:
+        path.unlink(missing_ok=True)
+        print("已清除本机保存的登录信息。已运行的窗口需要单独关闭。")
+        return
+    remember = "--setup" in sys.argv or "--reset" in sys.argv
+    if remember and path.exists() and "--reset" not in sys.argv:
+        try:
+            owner, app, bot = load_login(path)
+        except Exception:
+            sys.exit("无法解密，请用当前 Windows 账户运行 Start-Slack.cmd --reset 重新配置。")
+        remember = False
+        print("已读取本机加密配置，正在连接 Slack…", flush=True)
+    elif remember:
         hint = ROOT / "work/slack-owner.txt"
         if not owner and hint.exists():
             owner = hint.read_text(encoding="utf-8-sig").strip()
-        print("请核对 Slack 成员 ID。两个令牌仅本次运行使用，输入时不显示。")
+        print("请核对 Slack 成员 ID。连接成功后会用当前 Windows 账户加密保存，输入时不显示。")
         owner = input(f"成员 ID [{owner}] > ").strip() or owner
         app = app or getpass.getpass("App Token (xapp-) > ").strip()
         bot = bot or getpass.getpass("Bot Token (xoxb-) > ").strip()
@@ -196,6 +246,12 @@ def main():
             bridge.receive(req.payload)
     client.socket_mode_request_listeners.append(listen)
     client.connect()
+    if remember:
+        try:
+            save_login(path, [owner, app, bot])
+            print("登录信息已加密保存，下次双击即可连接。", flush=True)
+        except OSError:
+            print("加密保存失败，本次仍可使用。", flush=True)
     print("Slack 已连接。保持窗口开启，按 Ctrl+C 结束。",flush=True)
     try:
         threading.Event().wait()
@@ -211,4 +267,4 @@ if __name__=="__main__":
     except KeyboardInterrupt:
         pass
     except Exception as exc:
-        sys.exit("连接失败，请检查应用权限、令牌和网络。"+type(exc).__name__)
+        sys.exit("连接失败，请检查网络或运行 Start-Slack.cmd --reset 重新配置。"+type(exc).__name__)
