@@ -32,6 +32,24 @@ WHALE_PREVIEWS = {
 RESIDENT_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 
+def android_release(mobile):
+    # Only a deliberately published build is eligible, never an arbitrary attachment.
+    try:
+        meta = json.loads((mobile.root / ".android-release.json").read_text(encoding="utf8"))
+        version, code, digest = meta["version"], meta["code"], meta["sha256"]
+        if not (re.fullmatch(r"[0-9]{1,5}(?:\.[0-9]{1,5}){2}", version)
+                and type(code) is int and code > 0 and re.fullmatch("[0-9a-f]{64}", digest)):
+            return None
+        name = f"Mori-{version}-arm64.apk"
+        for ident, (path, size) in mobile.catalog().items():
+            if path.name == name:
+                card = mobile.cards([ident])[0]
+                return dict(version=version, code=code, sha256=digest, path=card["path"], bytes=size)
+    except (OSError, ValueError, TypeError, KeyError, IndexError):
+        pass
+    return None
+
+
 def _resident_json(resident: Resident, intention: str | None = None) -> dict[str, object]:
     return {
         "id": resident.id,
@@ -263,6 +281,9 @@ class HabitatRequestHandler(BaseHTTPRequestHandler):
         admin = owner(mobile.root, header)
         if not admin and not mobile.authorized(header):
             self._error(HTTPStatus.UNAUTHORIZED, "手机聊天未启用或连接令牌无效")
+            return
+        if not write and urlsplit(self.path).query == "update=arm64":
+            self._send(HTTPStatus.OK, {"release": android_release(mobile)})
             return
         resident = self.server.director.residents.get(mobile.resident_id)
         if resident is None:

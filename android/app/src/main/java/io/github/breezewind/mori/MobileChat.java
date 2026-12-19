@@ -146,7 +146,8 @@ final class MobileChat {
             request(false);
         });
         options.setOnClickListener(v -> new android.app.AlertDialog.Builder(host)
-            .setTitle("设置").setItems(new String[]{"服务器与令牌","备忘、文件与版本更新","聊天外观"}, (dialog, index) -> {
+            .setTitle("设置").setItems(new String[]{"服务器与令牌","备忘、文件与版本更新","聊天外观","检查更新  ·  "+BuildConfig.VERSION_NAME}, (dialog, index) -> {
+                if(index==3){checkUpdate();return;}
                 if(index==2){appearance();return;}
                 if (index == 0) {
                     if (loading) { generation++; finishRequest(); }
@@ -366,6 +367,44 @@ final class MobileChat {
         waitingForReply = false;
         setBusy(false);
         updatePortrait();
+    }
+
+    private boolean checking;
+    private void checkUpdate(){
+        if(checking) return;
+        String url=settings.getString("origin","");
+        String secret=settings.getString("token","");
+        if(secret.isEmpty() || !url.startsWith("https://")){
+            host.notice("请先连接聊天服务器，再检查更新。");
+            return;
+        }
+        if(!java.util.Arrays.asList(android.os.Build.SUPPORTED_ABIS).contains("arm64-v8a")){
+            host.notice("此设备需要通用版，请手动安装。");
+            return;
+        }
+        checking=true;
+        host.notice("正在检查新版本…");
+        new Thread(()->{
+            try{
+                URI base=URI.create(url);
+                JSONObject data=exchange(base.resolve("/mobile/chat?update=arm64"),secret,null);
+                if(!data.has("release")) throw new IOException();
+                JSONObject info=data.optJSONObject("release");
+                if(info==null || info.getLong("code")<=BuildConfig.VERSION_CODE){
+                    ui(()->host.notice(info==null?"服务器暂未发布手机版。":"已是最新版本 "+BuildConfig.VERSION_NAME));
+                    return;
+                }
+                String path=info.getString("path");
+                URI file=base.resolve(path);
+                if(!path.startsWith("/mobile/files/") || !base.getRawAuthority().equals(file.getRawAuthority()))
+                    throw new IOException();
+                String version=info.getString("version"), hash=info.getString("sha256");
+                long size=info.getLong("bytes"), code=info.getLong("code");
+                ui(()->host.confirmUpdate(file,version,code,size,hash));
+            }catch(Exception ex){
+                ui(()->host.notice("检查失败，请确认服务器地址、令牌和网络后重试。"));
+            }finally{ui(()->checking=false);}
+        },"mori-release").start();
     }
 
     private JSONObject exchange(URI endpoint, String secret, String message) throws Exception {

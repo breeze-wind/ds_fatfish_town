@@ -226,6 +226,87 @@ public final class MainActivity extends Activity {
             throw new IOException("安装包与当前 Mori 的签名不同。");
     }
 
+    void notice(String message){
+        if(!isDestroyed() && !isFinishing())
+            android.widget.Toast.makeText(this,message,android.widget.Toast.LENGTH_LONG).show();
+    }
+
+    void confirmUpdate(java.net.URI file,String version,long code,long size,String digest){
+        if(isFinishing() || isDestroyed()) return;
+        if(copying){notice("正在处理安装包，请稍候。");return;}
+        if(size<=0 || size>MAX_APK_BYTES || !digest.matches("[0-9a-f]{64}")){
+            notice("更新信息异常。");return;
+        }
+        new android.app.AlertDialog.Builder(this).setTitle("发现新版 "+version)
+            .setMessage("当前版本 "+BuildConfig.VERSION_NAME+"\n下载大小约 "+((size+999999)/1000000)+" MB。校验通过后将打开系统安装器。")
+            .setNegativeButton("稍后",null)
+            .setPositiveButton("下载并安装",(d,i)->downloadUpdate(file,code,size,digest)).show();
+    }
+
+    private void downloadUpdate(java.net.URI file,long code,long size,String digest){
+        if(copying) return;
+        copying=true;
+        importButton.setEnabled(false);
+        retryButton.setEnabled(false);
+        android.app.ProgressDialog progress=new android.app.ProgressDialog(this);
+        progress.setProgressStyle(android.app.ProgressDialog.STYLE_HORIZONTAL);
+        progress.setTitle("正在下载更新");
+        progress.setCancelable(false);
+        java.util.concurrent.atomic.AtomicBoolean cancel=new java.util.concurrent.atomic.AtomicBoolean();
+        progress.setButton(android.app.Dialog.BUTTON_NEGATIVE,"取消",(d,i)->cancel.set(true));
+        progress.show();
+        new Thread(()->{
+            File part=null;
+            javax.net.ssl.HttpsURLConnection c=null;
+            boolean ok=false;
+            try{
+                pending().getParentFile().mkdirs();
+                part=File.createTempFile("update-", ".apk",pending().getParentFile());
+                java.security.MessageDigest sha=java.security.MessageDigest.getInstance("SHA-256");
+                c=(javax.net.ssl.HttpsURLConnection)file.toURL().openConnection();
+                c.setInstanceFollowRedirects(false);
+                c.setConnectTimeout(10000);
+                c.setReadTimeout(25000);
+                if(c.getResponseCode()!=200) throw new IOException();
+                long total=0;
+                int last=-1;
+                try(InputStream in=c.getInputStream(); FileOutputStream out=new FileOutputStream(part)){
+                    byte[] buf=new byte[65536];
+                    for(int n;(n=in.read(buf))!=-1;){
+                        total+=n;
+                        if(cancel.get() || isDestroyed() || total>size) throw new IOException();
+                        sha.update(buf,0,n);
+                        out.write(buf,0,n);
+                        int percent=(int)(total*100/size);
+                        if(percent!=last){
+                            last=percent;
+                            runOnUiThread(()->progress.setProgress(percent));
+                        }
+                    }
+                }
+                String actual=String.format(java.util.Locale.ROOT,"%064x",new java.math.BigInteger(1,sha.digest()));
+                if(total!=size || !actual.equals(digest)) throw new IOException();
+                PackageInfo pkg=getPackageManager().getPackageArchiveInfo(part.getPath(),0);
+                if(pkg==null || pkg.getLongVersionCode()!=code) throw new IOException();
+                validateUpdate(part);
+                if(cancel.get() || !part.renameTo(pending())) throw new IOException();
+                ok=true;
+            }catch(Exception ignored){
+                if(!cancel.get()) runOnUiThread(()->notice("下载或校验失败，请重新检查更新。"));
+            }finally{
+                if(c!=null) c.disconnect();
+                if(!ok && part!=null) part.delete();
+                boolean install=ok;
+                runOnUiThread(()->{
+                    if(isDestroyed() || isFinishing()) return;
+                    progress.dismiss();
+                    finishCopy();
+                    if(install && !cancel.get()) offerInstall();
+                });
+            }
+        },"mori-download").start();
+    }
+
     private void offerInstall() { offerInstall(pending()); }
 
     void offerInstall(File apk) {
@@ -233,7 +314,7 @@ public final class MainActivity extends Activity {
         try {
             validateUpdate(apk);
             if (!getPackageManager().canRequestPackageInstalls()) {
-                status.setText("允许 Mori 发起安装后，返回并再次点击安装。");
+                notice("授权后返回设置 → 备忘、文件与版本更新 → 继续安装已选版本");
                 startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                                          Uri.parse("package:" + getPackageName())));
                 return;

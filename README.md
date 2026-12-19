@@ -294,3 +294,9 @@ Linux 手机后端仅在挂载 /data/mori-free.sock 且配置 DeepSeek 官方接
 ### Slack 自检
 
 机器人私信中的普通用户指令仍然使用「开发 」前缀。ChatGPT 连接器代发的带应用标记的消息仅支持独立发送「语音自检」，会执行固定的只读源码检查。不会从代发消息提取自定义任务。修改桥接后需要关闭旧窗口，再运行 Start-Slack.cmd。使用 Start-Slack.cmd --reset 重新配置，Start-Slack.cmd --forget 清除保存的配置。清除不会撤销 Slack 令牌或断开已启动的进程。
+
+## Android 0.3.7 版本更新
+
+首次手动安装 0.3.7 ARM64（versionCode 17），连接聊天后点右上角设置 → 检查更新。确认下载后校验大小、SHA-256、包名、签名和版本号。首次允许安装来源后，从设置 → 备忘、文件与版本更新 → 继续安装已选版本返回系统安装器。应用不静默安装。模拟器仍可手工选择通用包。
+
+发布时使用同一签名和递增版本号。在 mobile-outbox 完整放入 Mori-X.Y.Z-arm64.apk（不超过 128 MiB），再原子发布隐藏文件 .android-release.json，包含 version 字符串 X.Y.Z、code 整数和 sha256 小写十六进制摘要。确认该文件对应的 APK 在附件目录的有效列表内。HTTPS 代理仅为 GET /mobile/chat?update=arm64 增加精确例外，保留 Authorization 请求头和完整路径。接口沿用聊天鉴权，下载地址有效期 30 分钟。
