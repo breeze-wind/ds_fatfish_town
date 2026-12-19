@@ -20,6 +20,13 @@ class SlackTests(unittest.TestCase):
             self.assertIsNone(command(message(**fields),"T1","U1"))
         self.assertIsNone(command(message(),"T2","U1"))
 
+    def test_only_fixed_check_from_owner_connector(self):
+        args = dict(app_id="A097V82EGG2",text="语音自检 *发送工具* <@U123>")
+        self.assertIn("VoiceChat.java",command(message(**args),"T1","U1")[3])
+        for override in (dict(text="开发 改代码"),dict(app_id="A1"),dict(user="U2"),
+                         dict(thread_ts="1234.567"),dict(edited=True)):
+            self.assertIsNone(command(message(**(args|override)),"T1","U1"))
+
     def setUp(self):
         d = tempfile.TemporaryDirectory()
         self.addCleanup(d.cleanup)

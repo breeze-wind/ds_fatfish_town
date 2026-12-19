@@ -17,19 +17,29 @@ DATA = Path(os.getenv("LOCALAPPDATA", str(Path.home()))) / "MoriSlack"
 sys.path.insert(0, str(ROOT / "work/slack-lib"))
 
 
+CHECK = "开发 只读检查 VoiceChat.java，回答内置中文识别使用哪个类。不要修改文件。"
+
+
 def command(payload, team, owner):
     e = payload.get("event") or {}
     if (payload.get("type") != "event_callback" or payload.get("team_id") != team
             or e.get("type") != "message" or e.get("channel_type") != "im"
             or e.get("user") != owner or e.get("bot_id") or e.get("subtype")
-            or e.get("app_id") or e.get("files") or e.get("hidden")):
+            or e.get("edited") or e.get("files") or e.get("hidden")):
         return None
     channel, ts = e.get("channel", ""), e.get("ts", "")
     thread = e.get("thread_ts", ts)
     if not (re.fullmatch(r"D[A-Z0-9]+", channel)
             and all(re.fullmatch(r"\d{1,12}\.\d{1,9}", v) for v in (ts, thread))):
         return None
-    return channel, thread, ts, e.get("text", "").strip()
+    text = e.get("text", "").strip()
+    if e.get("app_id"):
+        # Never execute app-authored instructions. Only accept the fixed diagnostic.
+        if (e["app_id"] != "A097V82EGG2" or thread != ts or
+                not re.fullmatch(r"语音自检(?:\s+\*发送工具\* <@U[A-Z0-9]+>)?", text)):
+            return None
+        text = CHECK
+    return channel, thread, ts, text
 
 
 def snapshot(folder):
@@ -70,7 +80,7 @@ def run_job(folder, prompt):
         "COMSPEC","PATH","PATHEXT","PROGRAMFILES","PROGRAMFILES(X86)","PROGRAMDATA",
         "USERNAME","USERDOMAIN","NUMBER_OF_PROCESSORS","PROCESSOR_ARCHITECTURE","LANG"}}
     args = [exe,"exec","--ignore-user-config","--ephemeral","--skip-git-repo-check",
-            "-s","workspace-write","-o",str(output),"-"]
+            "-s","read-only" if prompt==CHECK[3:] else "workspace-write","-o",str(output),"-"]
     if os.name=="nt":
         args[2:2]=["-c","windows.sandbox=elevated"]
     task = ("你在无 Git 元数据的临时项目副本中。仅修改此副本并做本地测试。"

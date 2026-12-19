@@ -279,3 +279,6 @@ Codex extended 41dfb12 VoiceChat, LocalSpeech, app/build.gradle and README, adde
 
 ## Slack Socket Mode
 Codex extended fafcdde README with a separate Start-Slack.cmd, docs/slack-app.json, scripts/slack_codex.py and tests/test_slack_codex.py. Local SDK in work/slack-lib. 62 tests passed outside restricted loopback. Simulated DM invoked real Windows Codex and verified one file by hash and content. No real Slack delivery yet. Next verify app installation, direct messages and thread replies. Never commit tokens, owner hint or task data.
+
+## Slack connector diagnostic
+Codex extended 8057baf scripts/slack_codex.py and tests/test_slack_codex.py. Owner-only fixed diagnostic for ChatGPT app events runs read-only. Four bridge tests passed. Manual connector relay of a real Slack message through Bridge to local Codex and back to original thread verified LocalSpeech and zero changes. Old running socket process does not reload code. Restart and verify automatic delivery with fresh credentials. Do not remove application-message filtering.
