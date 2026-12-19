@@ -215,3 +215,6 @@ Codex extended 8057baf scripts/slack_codex.py and tests/test_slack_codex.py. Own
 
 ## 2026-12-20 846fad4 Slack login
 Codex updated 66c011b Start-Slack.cmd, scripts/slack_codex.py, tests/test_slack_codex.py and README. Remember validated connections via per-user DPAPI, --reset and --forget. Python unittest discover -s tests passed 64 with resource warning. Temporary dummy credentials round-tripped, replaced and rejected on corruption. No live credentials migrated. Next verify first successful login and restart on user machine.
+
+## 2026-12-20 a56db9b Android update
+Codex extended 7a099b1 MainActivity.java, MobileChat.java, service.py, test_download.py and README. Debug ARM64 17 built, apksigner matched 16. Python unittest discover -s tests passed 65 with socket warning. Deployed to mobile ECS, backed up service and proxy, allowed exact update query on GET. Verified authenticated HTTPS 0.3.7 and complete external download with curl resume and matching SHA256. Next verify Android permission and installation UI on physical phone with a subsequent higher version. Maintain same signing key.
