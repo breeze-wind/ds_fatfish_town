@@ -282,3 +282,11 @@ Linux 手机后端仅在挂载 /data/mori-free.sock 且配置 DeepSeek 官方接
 麦克风 → 语音选项 → 试听内置中文声音。播放后本机用 Vosk 识别合成音频。测试麦克风和识别只显示结果，不会发送。正常语音回合将识别文本发给聊天服务，优先内置朗读，长回复最多读前 400 字。系统识别可能联网，仅在勾选后尝试。
 
 构建使用 moriVersionCode=16、moriVersionName=0.3.6。手机加 -PmoriArm64=true，模拟器使用通用包。在原有 work/asr 依赖之外，从 k2-fsa/sherpa-onnx 的 GitHub Releases 下载 v1.12.14 的 sherpa-onnx-1.12.14.aar 和 tts-models 的 vits-icefall-zh-aishell3.tar.bz2 到 work/asr 并在该目录解压模型。SHA256 依次为 5A629A899888CB2760E245D9D5340858B15591AEE7FA13644CF57199FF2829B9 和 AB468DB3A3308CDD861495E0DB2F25D79418A0C00639F74944C7CDF5DD8C6EC1。
+
+## 手机通过 Slack 指挥本机 Codex
+
+1. 在 https://api.slack.com/apps 选择 Create New App → From a manifest，选自己的工作区，粘贴 docs/slack-app.json 的完整 JSON。确认应用仅订阅机器人私信，权限为 im:history 和 chat:write。
+2. 在 Basic Information → App-Level Tokens 创建带 connections:write 的令牌。在 Install App 安装到工作区，去 OAuth & Permissions 找 Bot User OAuth Token。
+3. Windows 使用 Python 3.11+、Git 和已登录的 Codex CLI。双击 Start-Slack.cmd，核对个人资料中的成员 ID，依次输入 xapp 和 xoxb 令牌。输入隐藏，不存盘。保持电脑在线和窗口开启。不要把令牌发进聊天。
+4. 私信 Mori Codex 发送「进度」，再尝试「开发 给测试目录补一条单元测试」。同一线程继续用「开发 」前缀，沿用文件副本，每次是新的 Codex 会话。仅接受配置成员的纯文本私信，忙时拒绝新任务，单次限时 20 分钟。
+5. 工作目录在 %LOCALAPPDATA%\MoriSlack 下，任务编号对应目录中的 source 是本机 HEAD 的已提交文件副本，不含未跟踪模型或构建工具。revision 记录基线，last.txt 和 run.log 为本机结果，注意保护。文件变化数排除缓存、构建目录和符号链接。自行检查后合并。手机消息会交给 Codex，结果摘要回传 Slack，敏感词过滤不保证拦截所有隐私信息。仅使用可信工作区，勿提交敏感任务。

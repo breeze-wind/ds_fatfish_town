@@ -206,3 +206,6 @@ Codex extended 87d111e in Cove.java, MobileChat.java, PetPortrait.java and READM
 
 ## 0.3.6 built-in voice
 Codex extended 41dfb12 VoiceChat, LocalSpeech, app/build.gradle and README, added LocalReader. Offline TTS, playback to ASR self-test and separate mic test. Universal build on MuMu played and recognized synthetic Mandarin with transcription errors. No live mic capture or authenticated call tested. ARM64 file verified and uploaded separately due to 128 MiB catalog cap. Next verify physical phone, audio routing, continuous turns and improve ASR. Keep binary dependencies outside Git.
+
+## Slack Socket Mode
+Codex extended fafcdde README with a separate Start-Slack.cmd, docs/slack-app.json, scripts/slack_codex.py and tests/test_slack_codex.py. Local SDK in work/slack-lib. 62 tests passed outside restricted loopback. Simulated DM invoked real Windows Codex and verified one file by hash and content. No real Slack delivery yet. Next verify app installation, direct messages and thread replies. Never commit tokens, owner hint or task data.

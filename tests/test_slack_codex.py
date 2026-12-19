@@ -1,0 +1,58 @@
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from threading import Event
+from scripts.slack_codex import Bridge, command
+
+
+def message(**fields):
+    event = dict(type="message", channel_type="im", channel="D1", user="U1",
+                 text="开发 一项测试", ts=f"{time.time():.6f}")
+    event.update(fields)
+    return dict(type="event_callback", team_id="T1", event=event)
+
+
+class SlackTests(unittest.TestCase):
+    def test_filter(self):
+        for fields in [dict(user="U2"),dict(channel_type="channel"),dict(bot_id="B1"),
+                       dict(subtype="message_changed"),dict(thread_ts="../x"),dict(files=[1])]:
+            self.assertIsNone(command(message(**fields),"T1","U1"))
+        self.assertIsNone(command(message(),"T2","U1"))
+
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.done = Event()
+        self.posts, self.calls = [], []
+        def post(c,t,text):
+            self.posts.append(text)
+            if "待本机检查" in text:
+                self.done.set()
+        def run(folder,task):
+            self.calls.append((folder,task))
+            return "password=example"
+        self.bridge = Bridge(Path(d.name),"T1","U1",post,run)
+        self.addCleanup(self.bridge.db.close)
+
+    def test_once_and_followup(self):
+        payload = message()
+        self.bridge.receive(payload)
+        self.assertTrue(self.done.wait(3))
+        self.bridge.receive(payload)
+        self.assertEqual(len(self.calls),1)
+        self.assertNotIn("password",self.posts[-1])
+        self.done.clear()
+        self.bridge.receive(message(thread_ts=payload["event"]["ts"]))
+        self.assertTrue(self.done.wait(3))
+        self.assertEqual(self.calls[0][0],self.calls[1][0])
+        self.bridge.receive(message(text="进度"))
+        self.assertIn("待本机检查",self.posts[-1])
+
+    def test_expired_and_busy(self):
+        self.bridge.receive(message(ts="1234.567"))
+        self.assertIn("十分钟",self.posts[-1])
+        self.bridge.active = "busy"
+        self.bridge.receive(message())
+        self.assertIn("未排队",self.posts[-1])
+        self.assertFalse(self.calls)
