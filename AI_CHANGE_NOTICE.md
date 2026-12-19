@@ -212,3 +212,6 @@ Codex extended fafcdde README with a separate Start-Slack.cmd, docs/slack-app.js
 
 ## Slack connector diagnostic
 Codex extended 8057baf scripts/slack_codex.py and tests/test_slack_codex.py. Owner-only fixed diagnostic for ChatGPT app events runs read-only. Four bridge tests passed. Manual connector relay of a real Slack message through Bridge to local Codex and back to original thread verified LocalSpeech and zero changes. Old running socket process does not reload code. Restart and verify automatic delivery with fresh credentials. Do not remove application-message filtering.
+
+## 2026-12-20 846fad4 Slack login
+Codex updated 66c011b Start-Slack.cmd, scripts/slack_codex.py, tests/test_slack_codex.py and README. Remember validated connections via per-user DPAPI, --reset and --forget. Python unittest discover -s tests passed 64 with resource warning. Temporary dummy credentials round-tripped, replaced and rejected on corruption. No live credentials migrated. Next verify first successful login and restart on user machine.
