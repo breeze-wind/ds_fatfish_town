@@ -218,3 +218,6 @@ Codex updated 66c011b Start-Slack.cmd, scripts/slack_codex.py, tests/test_slack_
 
 ## 2026-12-20 a56db9b Android update
 Codex extended 7a099b1 MainActivity.java, MobileChat.java, service.py, test_download.py and README. Debug ARM64 17 built, apksigner matched 16. Python unittest discover -s tests passed 65 with socket warning. Deployed to mobile ECS, backed up service and proxy, allowed exact update query on GET. Verified authenticated HTTPS 0.3.7 and complete external download with curl resume and matching SHA256. Next verify Android permission and installation UI on physical phone with a subsequent higher version. Maintain same signing key.
+
+## 2026-12-22 673a3ae Chat 0.3.8
+Codex extended 7a099b1 MobileChat.java, VoiceChat.java, service.py and tests/test_service.py. Immediate pending bubble and clear, one recoverable unconfirmed draft, activity routing without exposing private tasks to shared history, revised conversation guidance. unittest discover -s tests passed 66 with socket warning. Separate MuMu probe with delayed mock verified immediate clear, second draft retention and timeout recovery, then uninstalled. ARM64 code 18 matches prior signature. Mobile backend and release deployed, remote digest matched and HTTPS range 206. Next verify live conversational quality on device and add multi-message queue. No live user chat was submitted.
