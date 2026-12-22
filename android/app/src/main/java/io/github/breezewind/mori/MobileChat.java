@@ -64,20 +64,23 @@ final class MobileChat {
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setBackgroundColor(0);
         bar.setPadding(host.dp(6),host.dp(5),host.dp(4),host.dp(5));
-        root.addView(bar);
-        bar.addView(portrait, new LinearLayout.LayoutParams(host.dp(52),host.dp(52)));
+        panelArt=new SummerPanel(host);
+        root.addView(panelArt,new LinearLayout.LayoutParams(-1,-2));
+        panelArt.addView(bar,new android.widget.FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
         LinearLayout identity = new LinearLayout(host);
         identity.setOrientation(LinearLayout.VERTICAL);
         identity.setPadding(host.dp(10),0,0,0);
         bar.addView(identity, new LinearLayout.LayoutParams(0,-2,1));
         TextView heading = text("大肥鱼");
-        heading.setTextSize(18);
+        heading.setTextSize(23);
         heading.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        heading.setTextColor(0xff1b2242);
+        heading.setTextColor(0xffffffff);
         identity.addView(heading);
         status = text("等待连接");
         status.setTextSize(13);
-        status.setTextColor(0xff3d5189);
+        status.setTextColor(0xffe2ebff);
+        status.setSingleLine(true);
+        status.setEllipsize(android.text.TextUtils.TruncateAt.END);
         identity.addView(status);
         refresh = button("刷新");
         Button options = button("•••");
@@ -115,6 +118,7 @@ final class MobileChat {
         welcome.setTextColor(0xff213465);
         welcome.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         card.addView(welcome);
+        card.addView(portrait,new LinearLayout.LayoutParams(-1,host.dp(68)));
         card.addView(text("连接 Mori，继续上次的对话。"));
         card.addView(caption("01    服务器地址"));
         card.addView(base);
@@ -169,44 +173,50 @@ final class MobileChat {
                         .setPositiveButton("完成",null).show();
                 }
             }).show());
-        activity = button("◉   大肥鱼的动态    ›");
-        activity.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-        activity.setTextSize(13);
-        activity.setMinimumHeight(host.dp(38));
-        activity.setMinHeight(host.dp(38));
-        activity.setBackground(shape(0xf3171930,3));
+        activity=button("动态  ›");
         activity.setTextColor(0xffffffff);
-        activity.setPadding(host.dp(16),0,host.dp(16),0);
-        activity.setOnClickListener(v -> showActivity());
-        panelArt=new SummerPanel(host);
+        activity.setTextSize(14);
         activity.setSingleLine(true);
+        activity.setMaxWidth(host.dp(104));
         activity.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        android.widget.FrameLayout.LayoutParams watchLayout=new android.widget.FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.START);
-        watchLayout.setMargins(host.dp(4),0,host.dp(12),host.dp(5));
-        panelArt.addView(activity,watchLayout);
-        chat.addView(panelArt,new LinearLayout.LayoutParams(-1,-2));
-        panelArt.setOnClickListener(v->workspace());
+        activity.setOnClickListener(v->showActivity());
+        bar.addView(activity,1);
+        panelArt.setContentDescription("大肥鱼，点击查看动态");
+        panelArt.setOnClickListener(v->showActivity());
         history = new NestedScrollView(host);
         history.setFillViewport(true);
+        history.setPadding(host.dp(14),host.dp(8),host.dp(14),host.dp(10));
+        history.setVerticalScrollBarEnabled(false);
         chat.addView(history, new LinearLayout.LayoutParams(-1,0,1));
         thread = new LinearLayout(host);
         thread.setOrientation(LinearLayout.VERTICAL);
         history.addView(thread);
+        // A resize can reduce the viewport without adding any new messages.
+        history.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
+            int oldHeight=ob-ot;
+            if(oldHeight<=0 || b-t>=oldHeight) return;
+            int oldBottom=history.getScrollY()+oldHeight-history.getPaddingTop()-history.getPaddingBottom();
+            if(oldBottom+host.dp(24)>=thread.getHeight()){
+                history.post(()->history.scrollTo(0,thread.getHeight()));
+            }
+        });
         mode = button("");
         mode.setVisibility(View.GONE);
         mode.setOnClickListener(v -> choose("", "", "给大肥鱼发消息"));
         chat.addView(mode);
         LinearLayout row = new LinearLayout(host);
-        row.setBackground(glass(18));
+        row.setBackground(shape(0xffffffff,32));
         row.setPadding(0,host.dp(5),host.dp(5),host.dp(5));
         row.setElevation(host.dp(2));
         row.setGravity(Gravity.CENTER_VERTICAL);
-        chat.addView(row);
+        LinearLayout.LayoutParams dock=new LinearLayout.LayoutParams(-1,-2);
+        dock.setMargins(host.dp(12),host.dp(4),host.dp(12),host.dp(6));
+        chat.addView(row,dock);
         Button tasks = button("＋");
         icon(tasks,3);
         tasks.setContentDescription("新建任务");
         row.addView(tasks);
-        compose = field("给大肥鱼发消息", InputType.TYPE_CLASS_TEXT);
+        compose = field("说点什么…", InputType.TYPE_CLASS_TEXT);
         compose.setSingleLine(false);
         compose.setMaxLines(5);
         compose.setHintTextColor(0xff707995);
@@ -217,7 +227,7 @@ final class MobileChat {
         send = button("发送");
         primary(send);
         icon(send,1);
-        send.setBackground(accent(18));
+        send.setBackground(accent(28));
         send.setContentDescription("发送");
         send.setTextSize(23);
         Button speak = button("语音");
@@ -253,7 +263,7 @@ final class MobileChat {
     private String lastMessage;
     private final java.util.WeakHashMap<GradientDrawable,Boolean> accents=new java.util.WeakHashMap<>();
     private static final int[][] COLORS={
-        {0xff393594,0xff523fb6},{0xff176686,0xff097365},{0xff973f71,0xffb94445}
+        {0xff5364d9,0xff6854d4},{0xff176686,0xff097365},{0xff973f71,0xffb94445}
     };
     private void style(){
         cove.style(theme,motion && foreground);
@@ -264,7 +274,7 @@ final class MobileChat {
     }
     private void appearance(){
         android.widget.CheckBox animation=new android.widget.CheckBox(host);
-        animation.setText("角色与消息动效");
+        animation.setText("消息动效");
         animation.setChecked(motion);
         new android.app.AlertDialog.Builder(host).setTitle("聊天外观")
             .setSingleChoiceItems(new String[]{"月光紫","薄荷海","落日粉"},theme,null)
@@ -552,7 +562,7 @@ final class MobileChat {
         boolean keepPosition=reading && !waitingForReply && !previewing && lastMessage!=null;
         panelArt.empty=messages.length()==0;
         panelArt.requestLayout();
-        thread.setGravity(messages.length()>0?Gravity.BOTTOM:Gravity.CENTER_VERTICAL);
+        thread.setGravity(messages.length()>0?Gravity.TOP:Gravity.CENTER_VERTICAL);
         thread.removeAllViews();
         if(messages.length()==0) lastMessage="";
         if (messages.length()==0) welcome();
@@ -568,8 +578,8 @@ final class MobileChat {
             label.setMaxWidth(Math.max(host.dp(160), host.getResources().getDisplayMetrics().widthPixels - host.dp(100)));
             GradientDrawable bubble = new GradientDrawable();
             if(user) bubble=accent(20);
-            else bubble=glass(20);
-            bubble.setStroke(Math.max(1,Math.round(host.dp(3)/2f)),0xff20203e);
+            else bubble=shape(0xffffffff,20);
+
             float big=host.dp(17), small=host.dp(3);
             float left=user?big:small, right=user?small:big;
             bubble.setCornerRadii(new float[]{big,big,big,big,right,right,left,left});
@@ -577,7 +587,7 @@ final class MobileChat {
             label.setElevation(host.dp(1));
             LinearLayout.LayoutParams placement = new LinearLayout.LayoutParams(-2, -2);
             placement.gravity = user ? Gravity.END : Gravity.START;
-            placement.setMargins(host.dp(2), host.dp(6), host.dp(2), host.dp(6));
+            placement.setMargins(host.dp(2), host.dp(8), host.dp(2), host.dp(8));
             label.setLineSpacing(host.dp(4),1);
             if(user){
                 thread.addView(label,placement);
@@ -587,7 +597,7 @@ final class MobileChat {
                 android.widget.ImageView face=new android.widget.ImageView(host);
                 face.setImageBitmap(panelArt.avatar);
                 face.setClipToOutline(true);
-                face.setBackground(glass(20));
+                face.setBackground(shape(0xffffffff,20));
                 face.setPadding(2,2,2,2);
                 reply.addView(face,new LinearLayout.LayoutParams(host.dp(35),host.dp(35)));
                 LinearLayout.LayoutParams body=new LinearLayout.LayoutParams(-2,-2);
@@ -634,10 +644,12 @@ final class MobileChat {
     }
     void microphonePermission(boolean granted) { voice.permissionResult(granted); }
     private void updatePortrait() {
-        portrait.show(!foreground ? PetPortrait.Mood.IDLE
+        PetPortrait.Mood mood=!foreground ? PetPortrait.Mood.IDLE
             : voice != null && voice.isListening() ? PetPortrait.Mood.LISTENING
             : voice != null && voice.isSpeaking() ? PetPortrait.Mood.SPEAKING
-            : waitingForReply ? PetPortrait.Mood.THINKING : PetPortrait.Mood.IDLE);
+            : waitingForReply ? PetPortrait.Mood.THINKING : PetPortrait.Mood.IDLE;
+        portrait.show(mood);
+        if(panelArt!=null) panelArt.setMood(mood);
     }
     void foreground(boolean visible) {
         foreground = visible;
@@ -714,7 +726,8 @@ final class MobileChat {
             }
         }
         String title=!stage.isEmpty()?stage:count>0?"跟进中  ·  "+first+(count>1?"  等 "+count+" 项":""):"大肥鱼的动态";
-        activity.setText("◉   "+title+"    ›");
+        activity.setText(stage.isEmpty() && count==0 ? "动态  ›" : "● "+title);
+        activity.setContentDescription(title);
         if(panel!=null && panel.isShowing()) fillActivity();
     }
     private LinearLayout details;
@@ -839,16 +852,16 @@ final class MobileChat {
     private void welcome() {
         LinearLayout box=new LinearLayout(host);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setGravity(Gravity.CENTER);
-        box.setPadding(0,host.dp(16),0,host.dp(12));
+        box.setGravity(Gravity.START);
+        box.setPadding(host.dp(10),host.dp(16),host.dp(10),host.dp(12));
         thread.addView(box);
-        TextView greeting=text("今天，想聊点什么？");
-        greeting.setTextSize(24);
+        TextView greeting=text("来啦。今天过得怎么样？");
+        greeting.setTextSize(21);
         greeting.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         greeting.setTextColor(0xff213465);
         greeting.setGravity(Gravity.CENTER);
         box.addView(greeting);
-        TextView sub=caption("我在听。");
+        TextView sub=caption("随便聊两句，或者喊我一起做点事。");
         sub.setPadding(0,host.dp(8),0,0);
         sub.setGravity(Gravity.CENTER);
         box.addView(sub);
@@ -862,7 +875,7 @@ final class MobileChat {
         box.addView(quick,new LinearLayout.LayoutParams(-1,host.dp(72)));
         for(int i:new int[]{0,1,2}) {
             Button b=button(names[i]);
-            b.setBackground(glass(24));
+            b.setBackground(shape(0xffe7eafd,14));
             LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);
             lp.setMargins(host.dp(4),host.dp(12),host.dp(4),0);
             quick.addView(b,lp);
@@ -939,11 +952,14 @@ final class MobileChat {
     private void icon(Button b,int type) {
         b.setText("");
         b.setPadding(host.dp(13),0,host.dp(13),0);
-        b.setCompoundDrawables(new Ink(host,type),null,null,null);
+        Ink glyph=new Ink(host,type);
+        if(type==5 && b==refresh) glyph.setColorFilter(new android.graphics.PorterDuffColorFilter(
+            android.graphics.Color.WHITE,android.graphics.PorterDuff.Mode.SRC_IN));
+        b.setCompoundDrawables(glyph,null,null,null);
     }
     private GradientDrawable glass(int radius) {
         GradientDrawable d=shape(0xffffffff,radius);
-        d.setStroke(Math.max(1,Math.round(host.dp(3)/2f)),0xff20203e);
+        d.setStroke(host.dp(1),0xffe2e6f7);
         return d;
     }
     private GradientDrawable accent(int radius) {

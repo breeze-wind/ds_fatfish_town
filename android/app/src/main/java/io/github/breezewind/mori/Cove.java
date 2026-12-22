@@ -16,7 +16,7 @@ final class Cove extends Drawable {
         {0xff552e59,0xffa45988,0xffffa797,0xffffe8b1}
     };
     static final int[][] SEA={
-        {0xff656bb1,0xffa8bafa,0xffe2eaff,0xfff3f4ff},
+        {0xff656bb1,0xffa8bafa,0xffe2eaff,0xfff5f6fc},
         {0xff479cac,0xffa4dad9,0xffd8f4f1,0xffeffafa},
         {0xffbb779f,0xfff1b9c0,0xffffe1dc,0xfffff3ed}
     };
@@ -29,7 +29,7 @@ final class Cove extends Drawable {
         int pitch=Math.max(4,Math.round(dp*6));
         Bitmap tile=Bitmap.createBitmap(pitch,pitch,Bitmap.Config.ARGB_8888);
         Paint dot=new Paint(Paint.ANTI_ALIAS_FLAG);
-        dot.setColor(0x21333475);
+        dot.setColor(0x09333475);
         new Canvas(tile).drawCircle(pitch/2f,pitch/2f,dp*.7f,dot);
         p.setShader(new BitmapShader(tile, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT));
     }
@@ -45,12 +45,19 @@ final class Cove extends Drawable {
 /** Print-style splash panel. Crop around the eyes when the IME reduces available space. */
 final class SummerPanel extends android.widget.FrameLayout {
     private final Paint ink=new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-    private final Path path=new Path();
+    private final Paint shade=new Paint();
     private final RectF dst=new RectF();
     private final float dp;
     private final Bitmap art;
     final Bitmap avatar;
     boolean empty=true;
+    private int signal;
+    void setMood(PetPortrait.Mood mood){
+        signal=mood==PetPortrait.Mood.LISTENING ? 0xff59f3d8
+            : mood==PetPortrait.Mood.SPEAKING ? 0xffffc087
+            : mood==PetPortrait.Mood.THINKING ? 0xffbaadff : 0;
+        invalidate();
+    }
 
     SummerPanel(MainActivity host){
         super(host);
@@ -64,29 +71,29 @@ final class SummerPanel extends android.widget.FrameLayout {
 
     @Override protected void onMeasure(int w,int h){
         int available=MeasureSpec.getSize(h);
-        int height=Math.min(Math.round(MeasureSpec.getSize(w)*.65f),
-            Math.round(available*(empty?.47f:.29f)));
-        if(available<330*dp) height=Math.round(44*dp);
-        super.onMeasure(w,MeasureSpec.makeMeasureSpec(height,MeasureSpec.EXACTLY));
+        int height=Math.min(Math.round(MeasureSpec.getSize(w)*.74f),
+            Math.round(available*(empty?.43f:.25f)));
+        if(available<470*dp) height=Math.round(76*dp);
+        super.onMeasure(w,MeasureSpec.makeMeasureSpec(Math.max(height,Math.round(76*dp)),MeasureSpec.EXACTLY));
+    }
+
+    @Override protected void onSizeChanged(int w,int h,int oldW,int oldH){
+        float scale=Math.max((float)w/art.getWidth(),(float)h/art.getHeight());
+        float x=(w-art.getWidth()*scale)*.64f;
+        float y=Math.min(0,Math.max(h-art.getHeight()*scale,h*.34f-art.getHeight()*scale*.43f));
+        dst.set(x,y,x+art.getWidth()*scale,y+art.getHeight()*scale);
+        shade.setShader(new LinearGradient(0,Math.max(0,h-116*dp),0,h,
+            new int[]{0x00101b47,0x8c101633,0xf2131738},null,Shader.TileMode.CLAMP));
     }
 
     @Override protected void onDraw(Canvas c){
-        float w=getWidth(),h=getHeight(),d=dp*2;
-        path.reset();
-        path.moveTo(d,d);path.lineTo(w-d,d);
-        path.lineTo(w-d,h-d-Math.min(h*.08f,12*dp));path.lineTo(d,h-d);path.close();
-        c.save();
-        c.clipPath(path);
-        float scale=Math.max(w/art.getWidth(),h/art.getHeight());
-        float x=(w-art.getWidth()*scale)*.64f,y=(h-art.getHeight()*scale)*.43f;
-        dst.set(x,y,x+art.getWidth()*scale,y+art.getHeight()*scale);
-        ink.setStyle(Paint.Style.FILL);
         c.drawBitmap(art,null,dst,ink);
-        c.restore();
-        ink.setColor(0xff171930);
-        ink.setStrokeWidth(dp*2.3f);
-        ink.setStyle(Paint.Style.STROKE);
-        c.drawPath(path,ink);
+        c.drawRect(0,0,getWidth(),getHeight(),shade);
+        if(signal!=0){
+            ink.setColor(signal);
+            c.drawRect(0,getHeight()-dp*2,getWidth(),getHeight(),ink);
+            ink.setColor(Color.WHITE);
+        }
     }
 }
 
@@ -96,7 +103,7 @@ final class Ink extends Drawable {
     Ink(MainActivity host,int kind) {
         this.kind=kind;
         size=host.dp(22);
-        pen.setColor(kind==1 ? Color.WHITE : 0xff34477f);
+        pen.setColor(kind==1 || kind==0 || kind==4 ? Color.WHITE : 0xff34477f);
         pen.setStyle(Paint.Style.STROKE);
         pen.setStrokeWidth(1.9f);
         pen.setStrokeCap(Paint.Cap.ROUND);

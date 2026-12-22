@@ -47,12 +47,12 @@ public final class MainActivity extends Activity {
         getWindow().setStatusBarColor(0xff302d68);
         getWindow().setNavigationBarColor(0xffeeeefe);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
-        conversation.setPadding(dp(16), dp(10), dp(16), dp(8));
+        conversation.setPadding(0,0,0,dp(8));
         conversation.setOnApplyWindowInsetsListener((v, insets) -> {
             if (android.os.Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets b = insets.getInsets(WindowInsets.Type.systemBars() |
                     WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
-                v.setPadding(dp(16)+b.left, dp(8)+b.top, dp(16)+b.right, dp(6)+b.bottom);
+                v.setPadding(b.left, b.top, b.right, dp(6)+b.bottom);
             }
             return insets;
         });
