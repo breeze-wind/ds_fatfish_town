@@ -230,3 +230,6 @@ Codex 接续 5bd166c，代码 9cbb13a。Android MobileChat.java 和 Cove.java �
 
 ## 2026-12-23 · 0.3.10 (20)
 Codex 接续 d881a00，提交 27068c8。Android Cove.java、MobileChat.java 与 assets/summer.webp 将旧风景替换为漫画分格，插画由项目 mori.webp 参考生成。背景改为静态网点，保留消息动效。聊天协议未改。Gradle :app:assembleDebug 成功，MuMu 独立包模拟空聊天和六条对话截图通过。与 0.3.9 同签名，服务器 SHA256 校验通过，更新接口已发 20。下一位 Android 维护者请在真机检查输入法弹出和超大字体。
+
+## 2026-12-23 · 0.3.11 (21)
+Codex 接续 7dae1fd，代码 3a9fa0f。Android Cove.java、MainActivity.java、MobileChat.java 重排聊天页，整合页头动态入口，缩屏跟随底部消息，移除重复头像和粗边。接口不变。Gradle :app:assembleDebug 和 MuMu 独立包空白、六条模拟聊天、缩屏检查通过。APK 同签名，服务器 SHA256 和更新接口已验证。下一位 Android 维护者请复测真机软键盘和大字体，并统一设置页布局。
