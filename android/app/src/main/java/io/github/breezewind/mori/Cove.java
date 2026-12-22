@@ -11,12 +11,12 @@ final class Cove extends Drawable {
     private int theme;
     private final Runnable frame=this::invalidateSelf;
     static final int[][] SKY={
-        {0xff302d68,0xff646bc1,0xffbb9ae3,0xffffc8bd},
+        {0xff262751,0xff505ea6,0xffa998db,0xffffcfbb},
         {0xff12385b,0xff227595,0xff7cd9ce,0xffffefcb},
         {0xff552e59,0xffa45988,0xffffa797,0xffffe8b1}
     };
     static final int[][] SEA={
-        {0xff777ac9,0xffacbdfa,0xffd6e6ff,0xffeeeefe},
+        {0xff656bb1,0xffa8bafa,0xffe2eaff,0xfff3f4ff},
         {0xff479cac,0xffa4dad9,0xffd8f4f1,0xffeffafa},
         {0xffbb779f,0xfff1b9c0,0xffffe1dc,0xfffff3ed}
     };
@@ -47,6 +47,33 @@ final class Cove extends Drawable {
         Path a=new Path(); a.moveTo(0,0); a.lineTo(0,-54);
         a.cubicTo(31,-58,39,-25,61,-32); a.cubicTo(93,-39,97,-10,127,-14);
         a.quadTo(146,-16,177,0); a.close(); c.drawPath(a,p); c.restore();
+    }
+    private void beacon(Canvas c,float x,float y,float scale){
+        c.save();
+        c.translate(x,y);
+        c.scale(scale,scale);
+        Path beam=new Path();
+        beam.moveTo(1,-47);
+        beam.lineTo(125,-82);
+        beam.lineTo(129,-46);
+        beam.close();
+        p.setShader(new LinearGradient(0,0,125,0,0x90fff4bf,0x00fff4bf,Shader.TileMode.CLAMP));
+        c.drawPath(beam,p);
+        p.setShader(null);
+        Path tower=new Path();
+        tower.moveTo(-8,0); tower.lineTo(-4,-41); tower.lineTo(4,-41); tower.lineTo(8,0); tower.close();
+        p.setColor(0xffffecd5); c.drawPath(tower,p);
+        p.setColor(0xffd67e81); c.drawRect(-5,-33,5,-26,p);
+        c.drawRect(-6,-17,6,-10,p);
+        p.setColor(0xff343560); c.drawRect(-7,-43,7,-40,p);
+        c.drawRect(-5,-52,5,-43,p);
+        Path roof=new Path();
+        roof.moveTo(-7,-52);roof.lineTo(0,-59);roof.lineTo(7,-52);roof.close();
+        c.drawPath(roof,p);
+        p.setColor(0xffffefab); c.drawRect(-3,-50,3,-44,p);
+        p.setShader(new RadialGradient(0,-47,19,0xffffe595,0x00ffeb9a,Shader.TileMode.CLAMP));
+        c.drawCircle(0,-47,19,p); p.setShader(null);
+        c.restore();
     }
     @Override public void draw(Canvas c){
         float w=getBounds().width()/dp, h=getBounds().height()/dp;
@@ -81,6 +108,7 @@ final class Cove extends Drawable {
         cloud(c,w*.98f,horizon-38,.45f);
         float k=Math.min(w/350f,1.8f);
         hill(c,0xffc2bde1,0,horizon,k*.96f); hill(c,0xffc6bddc,w,horizon,-k*.73f);
+        beacon(c,w*.105f,horizon-16*k,Math.min(k,1.24f));
         hill(c,SKY[theme][1],0,horizon,k*.62f); hill(c,SKY[theme][0],w,horizon,-k*.49f);
         p.setShader(new LinearGradient(0,horizon,0,horizon+(compact?190:315),
             SEA[theme],null,Shader.TileMode.CLAMP));
@@ -95,13 +123,23 @@ final class Cove extends Drawable {
             float glint=(float)Math.sin(phase*2+i)*4;
             line(c,0xaffff4cb,1.6f,x-7+glint,y,x+8+glint,y);
         }
-        c.save(); c.translate(w*.13f,horizon+34); c.scale(.72f,.72f);
+        c.save(); c.translate(w*.19f,horizon+47); c.scale(.54f,.54f);
         Path tail=new Path(); tail.moveTo(-6,0);tail.quadTo(-4,-24,-22,-25);
         tail.quadTo(-36,-26,-39,-42);tail.cubicTo(-26,-35,-11,-46,0,-29);
         tail.cubicTo(9,-51,25,-40,37,-51);tail.quadTo(37,-31,20,-29);
         tail.quadTo(5,-25,6,0);tail.close();p.setColor(0xff566eaa);c.drawPath(tail,p);
         for(int i=0;i<4;i++)line(c,0xccffffff,2,-26+i*4,i*3,26-i*4,i*3);
-        c.restore();c.restore();
+        c.restore();
+        for(int layer=0;layer<3;layer++){
+            Path wave=new Path();
+            float base=h-46-layer*33;
+            wave.moveTo(0,base);
+            wave.cubicTo(w*.26f,base-85,w*.65f,base+68,w,base-44);
+            wave.lineTo(w,h); wave.lineTo(0,h); wave.close();
+            p.setColor(0x0b000000 | (SKY[theme][1]&0xffffff));
+            c.drawPath(wave,p);
+        }
+        c.restore();
         if(moving){
             unscheduleSelf(frame);
             scheduleSelf(frame,now+(compact?180:100));

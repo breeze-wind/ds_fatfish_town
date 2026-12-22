@@ -214,7 +214,8 @@ class OpenAICompatibleModel:
         if not self.ready:
             raise ModelUnavailable("AI model is not configured")
         if self.free_enabled:
-            reply = free_reply(self.free_socket, messages, json_mode)
+            budget = 2.5 if getattr(self, "mobile_chat", False) and self.api_key else 6.0
+            reply = free_reply(self.free_socket, messages, json_mode, budget=budget)
             if reply:
                 return reply
         if not self.api_key and not self.is_local:
@@ -231,7 +232,7 @@ class OpenAICompatibleModel:
                                            "stream": False, "max_tokens": 4096 if getattr(self, "working", False) else 350}
         if self.base_url == "https://api.deepseek.com":
             request_body["thinking"] = {"type": "disabled"}
-            request_body["temperature"] = 0.7 if json_mode else 1.3
+            request_body["temperature"] = 0.7 if json_mode else (0.82 if getattr(self, "mobile_chat", False) else 1.3)
         else:
             request_body["temperature"] = 0.7
         if getattr(self, "working", False):

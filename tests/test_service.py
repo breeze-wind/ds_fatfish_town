@@ -146,6 +146,21 @@ class ServiceTests(unittest.TestCase):
         self._start_server()
         self.assertEqual(self.request("GET", "/residents/mori")[1]["resident"]["growth"], 32)
 
+    def test_mobile_followup_keeps_early_user_facts_without_task_instructions(self):
+        from unittest.mock import Mock
+        from cyber_habitat.intent import GUIDE
+        self.server.mobile.root = self.temp
+        self.server.model = Mock(ready=True)
+        self.server.model.complete.return_value = "知道啦"
+        self.request("POST", "/residents", {"id": "mori", "name": "Mori"})
+        for n in range(8):
+            self.server.store.record_exchange("mori", f"杯子{n}", "嗯", ())
+        self.server.respond_to_resident("mori", "第一个叫啥？", mobile=True)
+        messages = self.server.model.complete.call_args.args[0]
+        self.assertEqual(messages[1]["content"], "杯子0")
+        self.assertNotIn(GUIDE, messages[0]["content"])
+        self.assertEqual(messages[-1]["content"], "第一个叫啥？")
+
     def test_ai_conversation_and_proposal_are_persisted(self):
         class FakeModel:
             ready = True

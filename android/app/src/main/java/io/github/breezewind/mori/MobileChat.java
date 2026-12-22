@@ -61,7 +61,7 @@ final class MobileChat {
         style();
         LinearLayout bar = new LinearLayout(host);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setBackground(glass(25));
+        bar.setBackground(glass(23));
         bar.setPadding(host.dp(6),host.dp(5),host.dp(4),host.dp(5));
         root.addView(bar);
         bar.addView(portrait, new LinearLayout.LayoutParams(host.dp(52),host.dp(52)));
@@ -70,12 +70,12 @@ final class MobileChat {
         identity.setPadding(host.dp(10),0,0,0);
         bar.addView(identity, new LinearLayout.LayoutParams(0,-2,1));
         TextView heading = text("大肥鱼");
-        heading.setTextSize(20);
+        heading.setTextSize(18);
         heading.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-        heading.setTextColor(0xff162942);
+        heading.setTextColor(0xff1b2242);
         identity.addView(heading);
         status = text("等待连接");
-        status.setTextSize(12);
+        status.setTextSize(13);
         status.setTextColor(0xff3d5189);
         identity.addView(status);
         refresh = button("刷新");
@@ -146,7 +146,15 @@ final class MobileChat {
             request(false);
         });
         options.setOnClickListener(v -> new android.app.AlertDialog.Builder(host)
-            .setTitle("设置").setItems(new String[]{"服务器与令牌","备忘、文件与版本更新","聊天外观","检查更新  ·  "+BuildConfig.VERSION_NAME}, (dialog, index) -> {
+            .setTitle("设置").setItems(new String[]{"服务器与令牌","备忘、文件与版本更新","聊天外观","检查更新  ·  "+BuildConfig.VERSION_NAME,"聊天模型  ·  "+(settings.getBoolean("directChat",false)?"DeepSeek":"免费优先")}, (dialog, index) -> {
+                if(index==4){
+                    new android.app.AlertDialog.Builder(host).setTitle("日常聊天模型")
+                        .setItems(new String[]{"免费优先 · 慢时切换 DeepSeek","直连 DeepSeek · 按 API 用量计费"},(d,n)->{
+                            settings.edit().putBoolean("directChat",n==1).apply();
+                            host.notice(n==1?"下条消息起优先使用 DeepSeek":"已恢复免费优先");
+                        }).show();
+                    return;
+                }
                 if(index==3){checkUpdate();return;}
                 if(index==2){appearance();return;}
                 if (index == 0) {
@@ -160,10 +168,12 @@ final class MobileChat {
                         .setPositiveButton("完成",null).show();
                 }
             }).show());
-        activity = button("◉   大肥鱼在做什么？    ›");
+        activity = button("◉   大肥鱼的动态    ›");
         activity.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-        activity.setTextSize(14);
-        activity.setBackground(shape(0x70232361,22));
+        activity.setTextSize(13);
+        activity.setMinimumHeight(host.dp(38));
+        activity.setMinHeight(host.dp(38));
+        activity.setBackground(shape(0x80232754,20));
         activity.setTextColor(0xffffffff);
         activity.setPadding(host.dp(16),0,host.dp(16),0);
         activity.setOnClickListener(v -> showActivity());
@@ -182,7 +192,7 @@ final class MobileChat {
         mode.setOnClickListener(v -> choose("", "", "给大肥鱼发消息"));
         chat.addView(mode);
         LinearLayout row = new LinearLayout(host);
-        row.setBackground(glass(32));
+        row.setBackground(glass(24));
         row.setPadding(0,host.dp(5),host.dp(5),host.dp(5));
         row.setElevation(host.dp(6));
         row.setGravity(Gravity.CENTER_VERTICAL);
@@ -194,13 +204,15 @@ final class MobileChat {
         compose = field("给大肥鱼发消息", InputType.TYPE_CLASS_TEXT);
         compose.setSingleLine(false);
         compose.setMaxLines(5);
+        compose.setHintTextColor(0xff707995);
+        compose.setTextColor(0xff172548);
         compose.setBackgroundColor(0);
         compose.setPadding(0,host.dp(10),0,host.dp(10));
         row.addView(compose,new LinearLayout.LayoutParams(0,-2,1));
         send = button("发送");
         primary(send);
         icon(send,1);
-        send.setBackground(accent(28));
+        send.setBackground(accent(18));
         send.setContentDescription("发送");
         send.setTextSize(23);
         Button speak = button("语音");
@@ -236,7 +248,7 @@ final class MobileChat {
     private String lastMessage;
     private final java.util.WeakHashMap<GradientDrawable,Boolean> accents=new java.util.WeakHashMap<>();
     private static final int[][] COLORS={
-        {0xff485ec8,0xff7242bd},{0xff176686,0xff097365},{0xff973f71,0xffb94445}
+        {0xff415fd1,0xff6551c6},{0xff176686,0xff097365},{0xff973f71,0xffb94445}
     };
     private void style(){
         cove.style(theme,motion && foreground);
@@ -269,40 +281,57 @@ final class MobileChat {
     }
     private JSONArray visibleMessages=new JSONArray();
     private URI visibleOrigin;
-    private Button pendingLabel;
+    // Only the UI thread mutates the queue. Its head owns the active POST.
+    private final java.util.ArrayDeque<String> outbox=new java.util.ArrayDeque<>();
+    private final java.util.ArrayList<String> interrupted=new java.util.ArrayList<>();
     private Button recoverDraft;
+    private boolean drain;
 
-    private void showOutgoing(String message){
-        if(recoverDraft!=null){
-            chat.removeView(recoverDraft);
-            recoverDraft=null;
-        }
+    private void paintQueue(){
         JSONArray next=new JSONArray();
         for(int i=0;i<visibleMessages.length();i++) next.put(visibleMessages.opt(i));
         try{
-            next.put(new JSONObject().put("role","user").put("content",message));
+            for(String line:outbox)
+                next.put(new JSONObject().put("role","user").put("content",line));
         }catch(org.json.JSONException impossible){throw new IllegalStateException(impossible);}
-        compose.getText().clear();
-        choose("","","给大肥鱼发消息");
+        JSONArray confirmed=visibleMessages;
         render(visibleOrigin,next);
-        Button receipt=button("发送中…");
-        receipt.setEnabled(false);
-        receipt.setTextSize(13);
-        receipt.setOnClickListener(v->{
-            if(compose.length()>0 || !prefix.isEmpty()){
-                host.notice("先处理正在输入的草稿，再恢复这条消息。");
-                return;
-            }
-            compose.setText(message);
-            compose.setSelection(compose.length());
-            if(recoverDraft==receipt) recoverDraft=null;
-            receipt.setVisibility(View.GONE);
-            receipt.setEnabled(false);
-        });
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);
-        lp.gravity=Gravity.END;
-        thread.addView(receipt,lp);
-        pendingLabel=receipt;
+        visibleMessages=confirmed;
+        TextView hint=text(outbox.size()==1?"正在回复…":"正在回复  ·  还有 "+(outbox.size()-1)+" 条待发");
+        hint.setTextSize(13);
+        hint.setTextColor(0xff43517a);
+        hint.setGravity(Gravity.END);
+        hint.setPadding(0,host.dp(4),host.dp(10),host.dp(10));
+        thread.addView(hint);
+    }
+
+    private void pauseQueue(){
+        interrupted.addAll(outbox);
+        outbox.clear();
+        if(recoverDraft==null){
+            recoverDraft=button("");
+            recoverDraft.setTextColor(0xff943342);
+            chat.addView(recoverDraft,chat.indexOfChild(history)+1);
+            recoverDraft.setOnClickListener(v->{
+                String[] lines=interrupted.toArray(new String[0]);
+                new android.app.AlertDialog.Builder(host).setTitle("先刷新核对，点选恢复到输入框")
+                    .setItems(lines,(dialog,index)->{
+                        if(compose.length()>0 || !prefix.isEmpty()){
+                            host.notice("请先处理当前草稿");
+                            return;
+                        }
+                        compose.setText(interrupted.remove(index));
+                        compose.setSelection(compose.length());
+                        recoveryLabel();
+                    }).setNegativeButton("关闭",null).show();
+            });
+        }
+        recoveryLabel();
+        render(visibleOrigin,visibleMessages);
+    }
+    private void recoveryLabel(){
+        recoverDraft.setVisibility(interrupted.isEmpty()?View.GONE:View.VISIBLE);
+        recoverDraft.setText("发送中断 · 恢复草稿（"+interrupted.size()+"）");
     }
 
     private void request(boolean write) {
@@ -313,7 +342,9 @@ final class MobileChat {
             status.setText("连接后即可发送");
             return;
         }
-        if (waitingForReply) { host.notice("上一条还在等待回复，草稿会保留。"); return; }
+        if(waitingForReply && !write) return;
+        boolean queued=drain;
+        drain=false;
         if (write && voice.isListening()) {
             status.setText("请先说完，再发送。");
             return;
@@ -321,8 +352,8 @@ final class MobileChat {
         boolean readReply = write && voice.takeVoiceTurn();
         final URI origin;
         final String secret = token.getText().toString().trim();
-        final String input = compose.getText().toString();
-        final String selected = prefix;
+        final String input = queued?outbox.getFirst():compose.getText().toString();
+        final String selected = queued?"":prefix;
         final String draft = selected + input;
         try {
             origin = URI.create(base.getText().toString().trim());
@@ -340,12 +371,19 @@ final class MobileChat {
             if (readReply) voice.replyFailed();
             return;
         }
+        if(write && !queued){
+            if(outbox.size()>=12){host.notice("已有 12 条在等待，草稿已保留");return;}
+            outbox.addLast(draft.trim());
+            compose.getText().clear();
+            choose("","","给大肥鱼发消息");
+            if(waitingForReply){paintQueue();return;}
+        }
         if (!readReply) voice.endVoice();
         final int id = ++generation;
         loading = true;
         icon(refresh,5);
         waitingForReply = write;
-        if(write) showOutgoing(draft.trim());
+        if(write) paintQueue();
         updatePortrait();
         history.removeCallbacks(checkTask);
         setBusy(write || connection.isShown());
@@ -357,9 +395,13 @@ final class MobileChat {
                 String cached = textHistory(messages).toString();
                 ui(() -> {
                     if (id != generation) return;
+                    if(!origin.toString().equals(settings.getString("origin","")) || !secret.equals(settings.getString("token",""))){
+                        interrupted.clear();
+                        if(recoverDraft!=null) recoveryLabel();
+                    }
                     settings.edit().putString("origin", origin.toString()).putString("token", secret)
                         .putString("recentMessages", cached).apply();
-                    pendingLabel=null;
+                    if(write) outbox.removeFirst();
                     activityData = result.optJSONObject("activity");
                     if (activityData == null) activityData = new JSONObject();
                     updateActivity();
@@ -379,7 +421,14 @@ final class MobileChat {
                         history.removeCallbacks(checkTask);
                         history.postDelayed(checkTask, 4000);
                     }
+                    boolean more=!outbox.isEmpty();
+                    waitingForReply=false;
                     finishRequest();
+                    if(more){
+                        drain=true;
+                        request(true);
+                        return;
+                    }
                     if (readReply && foreground && messages.length() > 0) {
                         JSONObject last = messages.optJSONObject(messages.length() - 1);
                         if (last != null && "assistant".equals(last.optString("role"))) voice.speak(last.optString("content"));
@@ -398,16 +447,7 @@ final class MobileChat {
     }
 
     private void finishRequest() {
-        if(pendingLabel!=null){
-            if(recoverDraft!=null) chat.removeView(recoverDraft);
-            recoverDraft=pendingLabel;
-            thread.removeView(recoverDraft);
-            chat.addView(recoverDraft,chat.indexOfChild(history)+1);
-            pendingLabel.setText("未确认送达 · 刷新核对或点此恢复上一条");
-            pendingLabel.setTextColor(0xff943342);
-            pendingLabel.setEnabled(true);
-            pendingLabel=null;
-        }
+        if(waitingForReply && !outbox.isEmpty()) pauseQueue();
         loading = false;
         icon(refresh,0);
         waitingForReply = false;
@@ -461,7 +501,9 @@ final class MobileChat {
         c.setRequestProperty("Authorization", "Bearer " + secret);
         try {
             if (message != null) {
-                byte[] body = new JSONObject().put("message", message).toString().getBytes(StandardCharsets.UTF_8);
+                JSONObject payload=new JSONObject().put("message",message);
+                if(settings.getBoolean("directChat",false)) payload.put("route","deepseek");
+                byte[] body=payload.toString().getBytes(StandardCharsets.UTF_8);
                 c.setRequestMethod("POST");
                 c.setDoOutput(true);
                 c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
@@ -525,10 +567,11 @@ final class MobileChat {
             float left=user?big:small, right=user?small:big;
             bubble.setCornerRadii(new float[]{big,big,big,big,right,right,left,left});
             label.setBackground(bubble);
+            label.setElevation(host.dp(1));
             LinearLayout.LayoutParams placement = new LinearLayout.LayoutParams(-2, -2);
             placement.gravity = user ? Gravity.END : Gravity.START;
-            placement.setMargins(host.dp(4), host.dp(4), host.dp(4), host.dp(4));
-            label.setLineSpacing(host.dp(3),1);
+            placement.setMargins(host.dp(2), host.dp(6), host.dp(2), host.dp(6));
+            label.setLineSpacing(host.dp(4),1);
             if(user){
                 thread.addView(label,placement);
             }else{
@@ -576,7 +619,7 @@ final class MobileChat {
 
     private void setBusy(boolean busy) {
         connect.setEnabled(!busy);
-        send.setEnabled(!busy);
+        send.setEnabled(!busy || waitingForReply);
         base.setEnabled(!busy);
         token.setEnabled(!busy);
         voice.setBusy(busy);
@@ -616,7 +659,7 @@ final class MobileChat {
     private final Button cancel, preview;
     private final Runnable checkTask = this::checkProgress;
     private void checkProgress() {
-        if (closed || !foreground || !sendReady() || voice.isListening() || voice.isSpeaking()) return;
+        if (closed || waitingForReply || !foreground || !sendReady() || voice.isListening() || voice.isSpeaking()) return;
         request(false);
     }
     private boolean sendReady() { return send.isEnabled() && chat.isShown(); }
@@ -662,7 +705,7 @@ final class MobileChat {
                 if(!"待审批".equals(job.optString("state"))) tracking=true;
             }
         }
-        String title=!stage.isEmpty()?stage:count>0?"跟进中  ·  "+first+(count>1?"  等 "+count+" 项":""):"大肥鱼在做什么？";
+        String title=!stage.isEmpty()?stage:count>0?"跟进中  ·  "+first+(count>1?"  等 "+count+" 项":""):"大肥鱼的动态";
         activity.setText("◉   "+title+"    ›");
         if(panel!=null && panel.isShowing()) fillActivity();
     }
@@ -797,13 +840,13 @@ final class MobileChat {
         } catch(IOException ignored) {}
         box.addView(art,new LinearLayout.LayoutParams(-1,host.dp(224)));
         art.setOnClickListener(v->workspace());
-        TextView greeting=text("嗨，今天想聊什么？");
+        TextView greeting=text("嗨，我在听。");
         greeting.setTextSize(24);
         greeting.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         greeting.setTextColor(0xff213465);
         greeting.setGravity(Gravity.CENTER);
         box.addView(greeting);
-        TextView sub=caption("也可以把手头的事交给我");
+        TextView sub=caption("随便聊聊，或者一起做点什么。");
         sub.setPadding(0,host.dp(8),0,0);
         sub.setGravity(Gravity.CENTER);
         box.addView(sub);
