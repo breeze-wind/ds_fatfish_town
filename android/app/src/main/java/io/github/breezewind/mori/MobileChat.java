@@ -39,6 +39,7 @@ final class MobileChat {
     private final ExecutorService network = Executors.newFixedThreadPool(3);
     private boolean closed, loading;
     private final Cove cove;
+    private final SummerPanel panelArt;
     private volatile int generation;
     private final Button refresh;
     private final Button mode;
@@ -61,7 +62,7 @@ final class MobileChat {
         style();
         LinearLayout bar = new LinearLayout(host);
         bar.setGravity(Gravity.CENTER_VERTICAL);
-        bar.setBackground(glass(23));
+        bar.setBackgroundColor(0);
         bar.setPadding(host.dp(6),host.dp(5),host.dp(4),host.dp(5));
         root.addView(bar);
         bar.addView(portrait, new LinearLayout.LayoutParams(host.dp(52),host.dp(52)));
@@ -173,14 +174,18 @@ final class MobileChat {
         activity.setTextSize(13);
         activity.setMinimumHeight(host.dp(38));
         activity.setMinHeight(host.dp(38));
-        activity.setBackground(shape(0x80232754,20));
+        activity.setBackground(shape(0xf3171930,3));
         activity.setTextColor(0xffffffff);
         activity.setPadding(host.dp(16),0,host.dp(16),0);
         activity.setOnClickListener(v -> showActivity());
-        LinearLayout.LayoutParams watchLayout=new LinearLayout.LayoutParams(-2,-2);
-        watchLayout.gravity=Gravity.CENTER_HORIZONTAL;
-        watchLayout.setMargins(0,host.dp(8),0,host.dp(6));
-        chat.addView(activity,watchLayout);
+        panelArt=new SummerPanel(host);
+        activity.setSingleLine(true);
+        activity.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        android.widget.FrameLayout.LayoutParams watchLayout=new android.widget.FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.START);
+        watchLayout.setMargins(host.dp(4),0,host.dp(12),host.dp(5));
+        panelArt.addView(activity,watchLayout);
+        chat.addView(panelArt,new LinearLayout.LayoutParams(-1,-2));
+        panelArt.setOnClickListener(v->workspace());
         history = new NestedScrollView(host);
         history.setFillViewport(true);
         chat.addView(history, new LinearLayout.LayoutParams(-1,0,1));
@@ -192,9 +197,9 @@ final class MobileChat {
         mode.setOnClickListener(v -> choose("", "", "给大肥鱼发消息"));
         chat.addView(mode);
         LinearLayout row = new LinearLayout(host);
-        row.setBackground(glass(24));
+        row.setBackground(glass(18));
         row.setPadding(0,host.dp(5),host.dp(5),host.dp(5));
-        row.setElevation(host.dp(6));
+        row.setElevation(host.dp(2));
         row.setGravity(Gravity.CENTER_VERTICAL);
         chat.addView(row);
         Button tasks = button("＋");
@@ -248,7 +253,7 @@ final class MobileChat {
     private String lastMessage;
     private final java.util.WeakHashMap<GradientDrawable,Boolean> accents=new java.util.WeakHashMap<>();
     private static final int[][] COLORS={
-        {0xff415fd1,0xff6551c6},{0xff176686,0xff097365},{0xff973f71,0xffb94445}
+        {0xff393594,0xff523fb6},{0xff176686,0xff097365},{0xff973f71,0xffb94445}
     };
     private void style(){
         cove.style(theme,motion && foreground);
@@ -259,7 +264,7 @@ final class MobileChat {
     }
     private void appearance(){
         android.widget.CheckBox animation=new android.widget.CheckBox(host);
-        animation.setText("星光、水面与消息动效");
+        animation.setText("角色与消息动效");
         animation.setChecked(motion);
         new android.app.AlertDialog.Builder(host).setTitle("聊天外观")
             .setSingleChoiceItems(new String[]{"月光紫","薄荷海","落日粉"},theme,null)
@@ -545,8 +550,9 @@ final class MobileChat {
         int oldY=history.getScrollY();
         boolean reading=oldY+history.getHeight()+host.dp(48)<thread.getHeight();
         boolean keepPosition=reading && !waitingForReply && !previewing && lastMessage!=null;
-        cove.compact(messages.length()>0);
-        thread.setGravity(messages.length()>0?Gravity.BOTTOM:Gravity.TOP);
+        panelArt.empty=messages.length()==0;
+        panelArt.requestLayout();
+        thread.setGravity(messages.length()>0?Gravity.BOTTOM:Gravity.CENTER_VERTICAL);
         thread.removeAllViews();
         if(messages.length()==0) lastMessage="";
         if (messages.length()==0) welcome();
@@ -563,7 +569,8 @@ final class MobileChat {
             GradientDrawable bubble = new GradientDrawable();
             if(user) bubble=accent(20);
             else bubble=glass(20);
-            float big=host.dp(20), small=host.dp(5);
+            bubble.setStroke(Math.max(1,Math.round(host.dp(3)/2f)),0xff20203e);
+            float big=host.dp(17), small=host.dp(3);
             float left=user?big:small, right=user?small:big;
             bubble.setCornerRadii(new float[]{big,big,big,big,right,right,left,left});
             label.setBackground(bubble);
@@ -578,7 +585,8 @@ final class MobileChat {
                 LinearLayout reply=new LinearLayout(host);
                 reply.setGravity(Gravity.BOTTOM);
                 android.widget.ImageView face=new android.widget.ImageView(host);
-                face.setImageDrawable(portrait.thumbnail());
+                face.setImageBitmap(panelArt.avatar);
+                face.setClipToOutline(true);
                 face.setBackground(glass(20));
                 face.setPadding(2,2,2,2);
                 reply.addView(face,new LinearLayout.LayoutParams(host.dp(35),host.dp(35)));
@@ -834,19 +842,13 @@ final class MobileChat {
         box.setGravity(Gravity.CENTER);
         box.setPadding(0,host.dp(16),0,host.dp(12));
         thread.addView(box);
-        android.widget.ImageView art=new android.widget.ImageView(host);
-        try(java.io.InputStream in=host.getAssets().open("mori.webp")) {
-            art.setImageDrawable(android.graphics.drawable.Drawable.createFromStream(in,null));
-        } catch(IOException ignored) {}
-        box.addView(art,new LinearLayout.LayoutParams(-1,host.dp(224)));
-        art.setOnClickListener(v->workspace());
-        TextView greeting=text("嗨，我在听。");
+        TextView greeting=text("今天，想聊点什么？");
         greeting.setTextSize(24);
         greeting.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         greeting.setTextColor(0xff213465);
         greeting.setGravity(Gravity.CENTER);
         box.addView(greeting);
-        TextView sub=caption("随便聊聊，或者一起做点什么。");
+        TextView sub=caption("我在听。");
         sub.setPadding(0,host.dp(8),0,0);
         sub.setGravity(Gravity.CENTER);
         box.addView(sub);
@@ -940,8 +942,8 @@ final class MobileChat {
         b.setCompoundDrawables(new Ink(host,type),null,null,null);
     }
     private GradientDrawable glass(int radius) {
-        GradientDrawable d=shape(0xecffffff,radius);
-        d.setStroke(host.dp(1),0xddffffff);
+        GradientDrawable d=shape(0xffffffff,radius);
+        d.setStroke(Math.max(1,Math.round(host.dp(3)/2f)),0xff20203e);
         return d;
     }
     private GradientDrawable accent(int radius) {
