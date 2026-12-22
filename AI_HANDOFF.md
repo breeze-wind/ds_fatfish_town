@@ -297,3 +297,6 @@ Codex extended 7a099b1 MobileChat.java, VoiceChat.java, service.py and tests/tes
 连续发送最多 12 条（含当前请求）。气泡先显示，后台按顺序逐条等回复。中断时先刷新确认送达情况，再点恢复草稿。队列只在内存中，关闭进程会丢失未发内容。设置 → 聊天模型可选免费优先（已配置备用密钥时免费等待预算 2.5 秒）或直连 DeepSeek（API 计费）。手机模型可收到最近 24 条对话。下一轮界面优先优化长消息、深色背景对比度与键盘弹出时的可视区域。
 
 Codex 接续 5bd166c，代码 9cbb13a。Android MobileChat.java 和 Cove.java 修复发送阻塞、改绘灯塔海湾。src/cyber_habitat/{ai,service}.py 分离聊天和工作提示，手机 POST 可选 route=deepseek。tests/test_service.py 覆盖跨话题上下文。python -X utf8 -m unittest discover -s tests 通过 67 项，有 socket ResourceWarning。Gradle :app:assembleDebug 成功。MuMu 独立模拟响应验证连发三条及超时保留两条，草稿未覆盖。ECS 临时库真模型实聊验证纠正、回忆与追问。服务和安装包已上线，更新接口和 HTTPS Range 206 通过。下位 Android 维护者请测真机覆盖安装和长对话，继续检查模型自行补细节及连续反问。
+
+## 2026-12-23 · 0.3.10 (20)
+Codex 接续 d881a00，提交 27068c8。Android Cove.java、MobileChat.java 与 assets/summer.webp 将旧风景替换为漫画分格，插画由项目 mori.webp 参考生成。背景改为静态网点，保留消息动效。聊天协议未改。Gradle :app:assembleDebug 成功，MuMu 独立包模拟空聊天和六条对话截图通过。与 0.3.9 同签名，服务器 SHA256 校验通过，更新接口已发 20。下一位 Android 维护者请在真机检查输入法弹出和超大字体。
