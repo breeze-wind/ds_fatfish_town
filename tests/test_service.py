@@ -56,6 +56,31 @@ class ServiceTests(unittest.TestCase):
         finally:
             response.close()
 
+    def test_mobile_activity_private_and_public(self):
+        import hashlib
+        from cyber_habitat.node import run
+        from cyber_habitat.service import asks_mobile_activity
+        self.request("POST","/residents",{"id":"mori","name":"Mori"})
+        m=self.server.mobile
+        m.secret,m.resident_id,m.root="x"*40,"mori",self.temp
+        owner="y"*40
+        run(m.root,"phone","电脑开发 私有测试")
+        (m.root/".node"/"owner.sha256").write_text(hashlib.sha256(owner.encode()).hexdigest())
+        def ask(token,question):
+            req=Request(self.base_url+"/mobile/chat",data=json.dumps({"message":question}).encode(),
+                        headers={"Authorization":"Bearer "+token,"Content-Type":"application/json"})
+            with urlopen(req,timeout=4) as r:
+                return json.load(r)["messages"][-1]["content"]
+        self.assertIn("排队",ask(owner,"在干啥？"))
+        claim=run(m.root,"claim")
+        self.assertIn("私有测试",ask(owner,"大肥鱼，你现在在忙什么呀？"))
+        run(m.root,"done","ok",claim["ticket"])
+        self.assertIn("验收",ask(owner,"干嘛呢"))
+        self.assertNotIn("私有测试",ask(m.secret,"你干啥"))
+        self.assertNotIn("私有测试",str(self.server.store.conversation("mori")))
+        for question in ("你能干啥","你觉得我应该做什么","你在干什么工作，能发我吗"):
+            self.assertFalse(asks_mobile_activity(question))
+
     def test_create_submit_block_and_restore_after_restart(self):
         status, created = self.request("POST", "/residents", {"id": "mori", "name": " Mori "})
         self.assertEqual(status, 201)

@@ -412,7 +412,7 @@ final class VoiceChat {
     void replyFailed() {
         if (mode == Mode.OFF) return;
         endVoice();
-        state.setText("本轮没有收到回复。识别文字保留在输入框。");
+        state.setText("本轮没有收到回复，请检查聊天中的发送状态。");
     }
 
     void endVoice() {

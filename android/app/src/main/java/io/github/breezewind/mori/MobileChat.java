@@ -267,6 +267,44 @@ final class MobileChat {
         status.setText("预览中 · 发送前需连接");
         render(null,new JSONArray());
     }
+    private JSONArray visibleMessages=new JSONArray();
+    private URI visibleOrigin;
+    private Button pendingLabel;
+    private Button recoverDraft;
+
+    private void showOutgoing(String message){
+        if(recoverDraft!=null){
+            chat.removeView(recoverDraft);
+            recoverDraft=null;
+        }
+        JSONArray next=new JSONArray();
+        for(int i=0;i<visibleMessages.length();i++) next.put(visibleMessages.opt(i));
+        try{
+            next.put(new JSONObject().put("role","user").put("content",message));
+        }catch(org.json.JSONException impossible){throw new IllegalStateException(impossible);}
+        compose.getText().clear();
+        choose("","","给大肥鱼发消息");
+        render(visibleOrigin,next);
+        Button receipt=button("发送中…");
+        receipt.setEnabled(false);
+        receipt.setTextSize(13);
+        receipt.setOnClickListener(v->{
+            if(compose.length()>0 || !prefix.isEmpty()){
+                host.notice("先处理正在输入的草稿，再恢复这条消息。");
+                return;
+            }
+            compose.setText(message);
+            compose.setSelection(compose.length());
+            if(recoverDraft==receipt) recoverDraft=null;
+            receipt.setVisibility(View.GONE);
+            receipt.setEnabled(false);
+        });
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);
+        lp.gravity=Gravity.END;
+        thread.addView(receipt,lp);
+        pendingLabel=receipt;
+    }
+
     private void request(boolean write) {
         if (previewing && chat.isShown()) {
             voiceOff();
@@ -275,7 +313,7 @@ final class MobileChat {
             status.setText("连接后即可发送");
             return;
         }
-        if (waitingForReply) return;
+        if (waitingForReply) { host.notice("上一条还在等待回复，草稿会保留。"); return; }
         if (write && voice.isListening()) {
             status.setText("请先说完，再发送。");
             return;
@@ -307,6 +345,7 @@ final class MobileChat {
         loading = true;
         icon(refresh,5);
         waitingForReply = write;
+        if(write) showOutgoing(draft.trim());
         updatePortrait();
         history.removeCallbacks(checkTask);
         setBusy(write || connection.isShown());
@@ -320,10 +359,7 @@ final class MobileChat {
                     if (id != generation) return;
                     settings.edit().putString("origin", origin.toString()).putString("token", secret)
                         .putString("recentMessages", cached).apply();
-                    if (write && compose.getText().toString().equals(input) && selected.equals(prefix)) {
-                        compose.setText("");
-                        choose("", "", "给大肥鱼发消息");
-                    }
+                    pendingLabel=null;
                     activityData = result.optJSONObject("activity");
                     if (activityData == null) activityData = new JSONObject();
                     updateActivity();
@@ -362,6 +398,16 @@ final class MobileChat {
     }
 
     private void finishRequest() {
+        if(pendingLabel!=null){
+            if(recoverDraft!=null) chat.removeView(recoverDraft);
+            recoverDraft=pendingLabel;
+            thread.removeView(recoverDraft);
+            chat.addView(recoverDraft,chat.indexOfChild(history)+1);
+            pendingLabel.setText("未确认送达 · 刷新核对或点此恢复上一条");
+            pendingLabel.setTextColor(0xff943342);
+            pendingLabel.setEnabled(true);
+            pendingLabel=null;
+        }
         loading = false;
         icon(refresh,0);
         waitingForReply = false;
@@ -427,8 +473,8 @@ final class MobileChat {
                 if (code == 403) throw new IOException("电脑任务需要开发令牌，请在设置中切换。");
                 if (code == 401) throw new IOException("连接令牌无效，或服务还没开启手机聊天。");
                 if (code == 404) throw new IOException("请检查私有服务地址和手机聊天角色。");
-                if (code == 502) throw new IOException("大肥鱼暂时没有回复，输入已保留。");
-                throw new IOException("聊天请求失败（" + code + "），输入已保留。");
+                if (code == 502) throw new IOException("大肥鱼暂时没有回复。");
+                throw new IOException("聊天请求失败（" + code + "）。");
             }
             try (InputStream in = c.getInputStream(); ByteArrayOutputStream data = new ByteArrayOutputStream()) {
                 byte[] buffer = new byte[8192];
@@ -452,6 +498,8 @@ final class MobileChat {
     }
 
     private void render(URI origin, JSONArray messages) {
+        visibleMessages=messages;
+        visibleOrigin=origin;
         int oldY=history.getScrollY();
         boolean reading=oldY+history.getHeight()+host.dp(48)<thread.getHeight();
         boolean keepPosition=reading && !waitingForReply && !previewing && lastMessage!=null;
