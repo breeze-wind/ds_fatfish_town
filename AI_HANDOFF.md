@@ -291,3 +291,9 @@ Codex extended 7a099b1 MainActivity.java, MobileChat.java, service.py, test_down
 
 ## 2026-12-22 673a3ae Chat 0.3.8
 Codex extended 7a099b1 MobileChat.java, VoiceChat.java, service.py and tests/test_service.py. Immediate pending bubble and clear, one recoverable unconfirmed draft, activity routing without exposing private tasks to shared history, revised conversation guidance. unittest discover -s tests passed 66 with socket warning. Separate MuMu probe with delayed mock verified immediate clear, second draft retention and timeout recovery, then uninstalled. ARM64 code 18 matches prior signature. Mobile backend and release deployed, remote digest matched and HTTPS range 206. Next verify live conversational quality on device and add multi-message queue. No live user chat was submitted.
+
+## Android 0.3.9 · 2026-12-22
+
+连续发送最多 12 条（含当前请求）。气泡先显示，后台按顺序逐条等回复。中断时先刷新确认送达情况，再点恢复草稿。队列只在内存中，关闭进程会丢失未发内容。设置 → 聊天模型可选免费优先（已配置备用密钥时免费等待预算 2.5 秒）或直连 DeepSeek（API 计费）。手机模型可收到最近 24 条对话。下一轮界面优先优化长消息、深色背景对比度与键盘弹出时的可视区域。
+
+Codex 接续 5bd166c，代码 9cbb13a。Android MobileChat.java 和 Cove.java 修复发送阻塞、改绘灯塔海湾。src/cyber_habitat/{ai,service}.py 分离聊天和工作提示，手机 POST 可选 route=deepseek。tests/test_service.py 覆盖跨话题上下文。python -X utf8 -m unittest discover -s tests 通过 67 项，有 socket ResourceWarning。Gradle :app:assembleDebug 成功。MuMu 独立模拟响应验证连发三条及超时保留两条，草稿未覆盖。ECS 临时库真模型实聊验证纠正、回忆与追问。服务和安装包已上线，更新接口和 HTTPS Range 206 通过。下位 Android 维护者请测真机覆盖安装和长对话，继续检查模型自行补细节及连续反问。
