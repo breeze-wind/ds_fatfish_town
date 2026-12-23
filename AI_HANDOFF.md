@@ -303,3 +303,7 @@ Codex 接续 d881a00，提交 27068c8。Android Cove.java、MobileChat.java 与 
 
 ## 2026-12-23 · 0.3.11 (21)
 Codex 接续 7dae1fd，代码 3a9fa0f。Android Cove.java、MainActivity.java、MobileChat.java 重排聊天页，整合页头动态入口，缩屏跟随底部消息，移除重复头像和粗边。接口不变。Gradle :app:assembleDebug 和 MuMu 独立包空白、六条模拟聊天、缩屏检查通过。APK 同签名，服务器 SHA256 和更新接口已验证。下一位 Android 维护者请复测真机软键盘和大字体，并统一设置页布局。
+
+## 2026-12-23 · 0.3.11 成果归档
+
+Codex 接续 e3d26cd。收录已存在的本机启动脚本 Start-Mori.cmd、更新 README 入口，补充 docs/release/0.3.11.md 和模拟器演示图。没有改动线上服务、协议或手机行为。复跑 python -X utf8 -m unittest discover -s tests 通过 67 项（socket ResourceWarning），node --test tests/test_dsh_plugin.mjs 通过 4 项。Gradle 离线构建空地址 arm64 Debug 包通过，验签一致。后续维护者重点核实真机键盘、语音和外部账号，避免把测试图当作真人消息。

@@ -1,4 +1,27 @@
-# Cyber Habitat
+# 大肥鱼 · Cyber Habitat
+
+一个能在安卓手机上聊天、记住约定、接收文件和跟进任务的 AI 角色。Mori 负责手机界面，Python 服务负责模型、记忆和工作记录。你可以先用本地演示体验，再按需接入模型和插件。
+
+**Android 0.3.11 · 版本码 21**　[先看移交与运行指南](docs/release/0.3.11.md)　[手机配置](android/README.md)　[接口说明](docs/service-api.md)　[开发交接](AI_HANDOFF.md)
+
+<p>
+<img src="docs/release/welcome.png" width="29%" alt="角色主界面">
+<img src="docs/release/chat.png" width="29%" alt="六条对话">
+<img src="docs/release/compact.png" width="29%" alt="缩屏后仍保留最后一条消息">
+</p>
+
+*MuMu 模拟器截图，聊天内容为界面测试样例。*
+
+### 你可以从这里开始
+
+- **先看角色**　Android 端可先逛逛。私人对话需要自己的 HTTPS 服务地址和手机令牌。
+- **本地开发**　使用 Python 3.11+，Windows 可双击 [Start-Mori.cmd](Start-Mori.cmd) 启动本机服务。
+- **继续开发**　Android 代码在 [android](android)，模拟核心和模型适配在 [src/cyber_habitat](src/cyber_habitat)。[集成目录](integrations) 和 [脚本](scripts) 包含可选扩展。
+- **核对版本**　下方按原顺序保留项目演进记录。早期规划和示例版本不代表当前发布情况。
+
+---
+
+## 项目沿革
 
 Cyber Habitat is a local-first simulation core for a persistent digital world. The World Director is the single authority for action policy, scheduled events, and state changes. Sprint 0 has a working local loop: a resident submits an action, deterministic safety rules allow or block it, the mock runtime changes state, and SQLite records the outcome.
 
